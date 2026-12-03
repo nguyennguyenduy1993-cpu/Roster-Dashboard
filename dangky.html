@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đăng ký ca làm – Galaxy Cinema</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{ --bg:#f3f5f9; --card:#fff; --ink:#1f2430; --mute:#5b6270; --line:#dfe3ea; --brand:#1f5fbf; --brand-soft:#e8f0fc; --ok:#1f7a45; --ok-soft:#e7f5ec; --bad:#b42323; --bad-soft:#fdecec; --warn-soft:#fff6e0; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:var(--bg); color:var(--ink); font-family:"Be Vietnam Pro",system-ui,sans-serif; font-size:14px; }
+  .wrap{ max-width:720px; margin:0 auto; padding:16px; }
+  .card{ background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:14px; }
+  h1{ font-size:19px; margin:0 0 2px; font-weight:800; }
+  h2{ font-size:15px; margin:0 0 10px; font-weight:800; }
+  .mute{ color:var(--mute); font-size:12.5px; }
+  label.f{ display:block; font-size:12.5px; font-weight:600; margin:10px 0 4px; }
+  input,select,textarea{ font:inherit; width:100%; border:1px solid var(--line); border-radius:9px; padding:10px 11px; background:#fff; color:var(--ink); }
+  textarea{ min-height:70px; resize:vertical; }
+  button{ font:inherit; font-weight:700; border-radius:9px; border:1px solid var(--line); background:#fff; padding:10px 14px; cursor:pointer; color:var(--ink); }
+  button.pri{ background:var(--brand); border-color:var(--brand); color:#fff; }
+  button:disabled{ opacity:.5; cursor:not-allowed; }
+  .row{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .msg{ border-radius:9px; padding:9px 11px; font-size:13px; margin-top:10px; display:none; }
+  .msg.ok{ display:block; background:var(--ok-soft); color:var(--ok); }
+  .msg.bad{ display:block; background:var(--bad-soft); color:var(--bad); }
+  .notice{ background:var(--warn-soft); border:1px solid #f0dca8; border-radius:10px; padding:10px 12px; white-space:pre-wrap; font-size:13px; }
+  .pill{ display:inline-block; font-size:11.5px; font-weight:700; padding:3px 9px; border-radius:20px; }
+  .pill.open{ background:var(--ok-soft); color:var(--ok); }
+  .pill.lock{ background:#eceef2; color:var(--mute); }
+  table{ width:100%; border-collapse:collapse; }
+  th,td{ border:1px solid var(--line); padding:7px 6px; vertical-align:middle; }
+  th{ background:#f6f7fa; font-size:12px; text-align:left; }
+  td.day{ width:92px; font-weight:700; font-size:12.5px; }
+  td.day span{ display:block; font-weight:500; color:var(--mute); font-size:11.5px; }
+  .seg{ display:flex; border:1px solid var(--line); border-radius:9px; overflow:hidden; }
+  .seg button{ flex:1; border:0; border-radius:0; padding:8px 4px; font-size:12px; font-weight:700; background:#fff; }
+  .seg button+button{ border-left:1px solid var(--line); }
+  .seg button.on.off{ background:#d9dce2; }
+  .seg button.on.all{ background:var(--ok-soft); color:var(--ok); }
+  .seg button.on.rng{ background:var(--brand-soft); color:var(--brand); }
+  .times{ display:flex; gap:6px; align-items:center; margin-top:6px; }
+  .times select{ padding:7px 6px; font-size:13px; }
+  .top{ display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+  .hide{ display:none !important; }
+  .foot{ text-align:center; margin-top:4px; }
+  .linkbtn{ background:none; border:0; color:var(--mute); font-size:12px; text-decoration:underline; padding:6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="top">
+      <div><h1>Đăng ký ca làm</h1><div class="mute" id="cinemaName">Đang tải…</div></div>
+      <button id="btnLogout" class="hide">Đăng xuất</button>
+    </div>
+  </div>
+
+  <div id="noticeBox" class="card hide"><h2>Thông báo từ quản lý</h2><div class="notice" id="noticeText"></div><div class="mute" id="windowText" style="margin-top:8px;"></div></div>
+
+  <!-- Đăng nhập -->
+  <div id="vLogin" class="card hide">
+    <h2>Đăng nhập</h2>
+    <label class="f">MSNV</label>
+    <input id="inCode" inputmode="numeric" autocomplete="username" placeholder="VD: 008158">
+    <label class="f">Mật khẩu</label>
+    <input id="inPwd" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Ngày sinh ddmmyyyy (chưa cập nhật: 123456)">
+    <div style="margin-top:14px;"><button class="pri" id="btnLogin" style="width:100%;">Đăng nhập</button></div>
+    <div class="msg" id="loginMsg"></div>
+  </div>
+
+  <!-- Nhân viên -->
+  <div id="vStaff" class="hide">
+    <div class="card">
+      <div class="mute">Xin chào</div>
+      <div style="font-weight:800;font-size:16px;" id="staffName"></div>
+    </div>
+    <div class="card hide" id="dobCard">
+      <h2>Cập nhật ngày sinh</h2>
+      <div class="mute">Bạn chưa có ngày sinh trên hệ thống. Sau khi cập nhật, mật khẩu đăng nhập sẽ là ngày sinh dạng <b>ddmmyyyy</b>.</div>
+      <label class="f">Ngày sinh</label>
+      <input type="date" id="inDob">
+      <div style="margin-top:10px;"><button class="pri" id="btnDob">Lưu ngày sinh</button></div>
+      <div class="msg" id="dobMsg"></div>
+    </div>
+    <div id="weeks"></div>
+  </div>
+
+  <!-- Quản lý -->
+  <div id="vAdminLogin" class="card hide">
+    <h2>Quản lý – cài đặt đăng ký</h2>
+    <label class="f">Mật khẩu (giống mật khẩu đăng nhập dashboard của rạp)</label>
+    <input id="inAdminPwd" type="password" autocomplete="off">
+    <div class="row" style="margin-top:12px;"><button class="pri" id="btnAdminLogin">Vào cài đặt</button><button id="btnAdminCancel">Quay lại</button></div>
+    <div class="msg" id="adminLoginMsg"></div>
+  </div>
+  <div id="vAdmin" class="card hide">
+    <h2>Cài đặt khung đăng ký hàng tuần</h2>
+    <div class="mute">Nhân viên chỉ gửi được đăng ký trong khung mở. Đến giờ khoá, tuần gần nhất bị khoá vĩnh viễn (không mở lại được); tuần sau vẫn mở. Tuần làm việc tính từ Thứ 6 đến Thứ 5.</div>
+    <label class="f">Mở đăng ký từ</label>
+    <div class="row"><select id="odSel" style="flex:1;"></select><select id="otSel" style="flex:1;"></select></div>
+    <label class="f">Khoá đăng ký lúc</label>
+    <div class="row"><select id="cdSel" style="flex:1;"></select><select id="ctSel" style="flex:1;"></select></div>
+    <label class="f">Thông báo / điều kiện đăng ký gửi đến nhân viên</label>
+    <textarea id="noticeIn" placeholder="VD: Mỗi bạn đăng ký tối thiểu 3 ngày/tuần, cuối tuần ít nhất 1 ngày..."></textarea>
+    <div class="row" style="margin-top:12px;"><button class="pri" id="btnAdminSave">Lưu cài đặt</button><button id="btnAdminOut">Thoát cài đặt</button></div>
+    <div class="msg" id="adminMsg"></div>
+  </div>
+
+  <div class="foot"><button class="linkbtn" id="btnAdmin">⚙ Quản lý – cài đặt đăng ký</button></div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getDatabase, ref, set, get } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+const CINEMAS={'quang-trung':'Galaxy Quang Trung','trung-chanh':'Galaxy Trung Chánh','nguyen-van-qua':'Galaxy Nguyễn Văn Quá','truong-chinh':'Galaxy Trường Chinh','ba-ria':'Galaxy Bà Rịa','phan-huy-ich':'Galaxy Phan Huy Ích'};
+const WD=['Chủ nhật','Thứ 2','Thứ 3','Thứ 4','Thứ 5','Thứ 6','Thứ 7'];
+const DEF_CFG={od:5, ot:'00:00', cd:2, ct:'12:00', notice:''};
+const $=id=>document.getElementById(id);
+const show=(id,on)=>$(id).classList.toggle('hide',!on);
+const msg=(id,t,ok)=>{ const m=$(id); m.textContent=t; m.className='msg '+(t?(ok?'ok':'bad'):''); };
+
+const slug=new URLSearchParams(location.search).get('r')||'';
+let db=null, BASE='', CFG={...DEF_CFG}, STAFF={}, me=null, admin=false, LOCKED={};
+
+// ---- thời gian theo giờ Việt Nam (UTC+7) ----
+const OFF=7*3600e3;
+const vnNow=()=>Date.now();
+const vnParts=ms=>{ const d=new Date(ms+OFF); return {y:d.getUTCFullYear(), m:d.getUTCMonth(), d:d.getUTCDate(), wd:d.getUTCDay()}; };
+const vnMs=(y,m,d,hhmm)=>{ const [h,mi]=String(hhmm||'00:00').split(':').map(Number); return Date.UTC(y,m,d,h||0,mi||0)-OFF; };
+const isoOf=(y,m,d)=>{ const t=new Date(Date.UTC(y,m,d)); return t.toISOString().slice(0,10); };
+const addDaysIso=(iso,n)=>{ const t=new Date(iso+'T00:00:00Z'); t.setUTCDate(t.getUTCDate()+n); return t.toISOString().slice(0,10); };
+const isoParts=iso=>{ const [y,m,d]=iso.split('-').map(Number); return {y, m:m-1, d}; };
+const dmy=iso=>{ const p=iso.split('-'); return p[2]+'/'+p[1]+'/'+p[0]; };
+const wdOf=iso=>new Date(iso+'T00:00:00Z').getUTCDay();
+const fmtMoment=ms=>{ const d=new Date(ms+OFF); return WD[d.getUTCDay()]+' '+String(d.getUTCDate()).padStart(2,'0')+'/'+String(d.getUTCMonth()+1).padStart(2,'0')+' lúc '+String(d.getUTCHours()).padStart(2,'0')+':'+String(d.getUTCMinutes()).padStart(2,'0'); };
+
+function upcomingWeeks(){ const t=vnParts(vnNow()); const iso=isoOf(t.y,t.m,t.d); const now=vnNow(); const fr=[]; for(let i=1;i<=28;i++){ const c=addDaysIso(iso,i); if(wdOf(c)===5) fr.push(c); } const lockedW=fr.filter(w=>now>=deadlineOf(w)).slice(0,1); const openW=fr.filter(w=>now<deadlineOf(w)).slice(0,2); return [...lockedW,...openW]; }
+function deadlineOf(weekIso){ for(let k=1;k<=7;k++){ const c=addDaysIso(weekIso,-k); if(wdOf(c)===Number(CFG.cd)){ const p=isoParts(c); return vnMs(p.y,p.m,p.d,CFG.ct); } } return 0; }
+function windowInfo(){ const now=vnNow(); const t=vnParts(now); const today=isoOf(t.y,t.m,t.d); let open=null;
+  for(let k=0;k<=7;k++){ const c=addDaysIso(today,-k); if(wdOf(c)===Number(CFG.od)){ const p=isoParts(c); const ms=vnMs(p.y,p.m,p.d,CFG.ot); if(ms<=now){ open=ms; break; } } }
+  let close=null; if(open!=null){ for(let k=0;k<=8;k++){ const c=addDaysIso(isoOf(vnParts(open).y,vnParts(open).m,vnParts(open).d),k); if(wdOf(c)===Number(CFG.cd)){ const p=isoParts(c); const ms=vnMs(p.y,p.m,p.d,CFG.ct); if(ms>open){ close=ms; break; } } } }
+  const inWin=open!=null && close!=null && now<close;
+  let nextOpen=null; for(let k=0;k<=8;k++){ const c=addDaysIso(today,k); if(wdOf(c)===Number(CFG.od)){ const p=isoParts(c); const ms=vnMs(p.y,p.m,p.d,CFG.ot); if(ms>now){ nextOpen=ms; break; } } }
+  return {inWin, close, nextOpen};
+}
+const keyOf=raw=>{ const s=String(raw||'').trim(); if(!s) return ''; if(!/^\d+$/.test(s)) return s.toUpperCase().replace(/[.#$\[\]\/]/g,''); const l4=s.length>4?s.slice(-4):s; return l4.padStart(4,'0'); };
+async function sha(s){ const b=await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
+const P=p=>ref(db, BASE+p);
+const val=async p=>{ const s=await get(P(p)); return s.val(); };
+
+function renderHeader(){
+  show('noticeBox', true);
+  $('noticeText').textContent = CFG.notice || 'Chưa có thông báo.';
+  const w=windowInfo();
+  $('windowText').innerHTML = w.inWin ? '<span class="pill open">Đang mở đăng ký</span> &nbsp;Khoá lúc '+fmtMoment(w.close)
+    : '<span class="pill lock">Ngoài giờ đăng ký</span> &nbsp;'+(w.nextOpen?'Mở lại '+fmtMoment(w.nextOpen):'');
+}
+
+async function boot(){
+  if(!CINEMAS[slug]){ $('cinemaName').textContent='Link không hợp lệ. Vui lòng dùng đúng link quản lý gửi.'; show('btnAdmin',false); return; }
+  $('cinemaName').textContent=CINEMAS[slug];
+  try{
+    const app=initializeApp({ apiKey:"AIzaSyAJOwkd9OzhC6MdW9wsG5F8boyZmXJ3G9Q", authDomain:"roster-dashboard-b536d.firebaseapp.com", databaseURL:"https://roster-dashboard-b536d-default-rtdb.asia-southeast1.firebasedatabase.app", projectId:"roster-dashboard-b536d" });
+    await signInAnonymously(getAuth(app)); db=getDatabase(app); BASE='cinemas/'+slug+'/dangky/';
+    CFG={...DEF_CFG, ...((await val('cfg'))||{})};
+  }catch(e){ $('cinemaName').textContent=CINEMAS[slug]+' – không kết nối được máy chủ, thử lại sau.'; return; }
+  renderHeader(); show('vLogin',true);
+}
+
+// ---- đăng nhập nhân viên ----
+async function doLogin(){
+  msg('loginMsg','');
+  const k=keyOf($('inCode').value), pwd=$('inPwd').value.trim();
+  if(!k || !pwd){ msg('loginMsg','Nhập MSNV và mật khẩu.'); return; }
+  $('btnLogin').disabled=true;
+  try{
+    const st=await val('staff/'+k);
+    if(!st){ msg('loginMsg','MSNV không có trong danh sách của rạp. Liên hệ quản lý.'); return; }
+    const fails=Number(await val('fails/'+k))||0;
+    if(fails>=3){ msg('loginMsg','Tài khoản đã bị khoá do nhập sai 3 lần. Liên hệ quản lý rạp để mở lại.'); return; }
+    const h=await sha(slug+'|'+k+'|'+pwd);
+    if(h!==st.h){ const f=fails+1; await set(P('fails/'+k), f); msg('loginMsg', f>=3?'Sai mật khẩu 3 lần – tài khoản đã bị khoá. Liên hệ quản lý rạp.':'Sai mật khẩu. Còn '+(3-f)+' lần thử.'); return; }
+    if(fails) await set(P('fails/'+k), null);
+    me={k, name:st.n, hasDob:!!st.d};
+    $('inPwd').value='';
+    await openStaff();
+  }catch(e){ msg('loginMsg','Lỗi kết nối, thử lại.'); }
+  finally{ $('btnLogin').disabled=false; }
+}
+async function openStaff(){
+  show('vLogin',false); show('vStaff',true); show('btnLogout',true);
+  $('staffName').textContent=me.name+' · MSNV '+me.k;
+  show('dobCard', !me.hasDob);
+  LOCKED=(await val('lockedWeeks'))||{};
+  await renderWeeks();
+}
+async function saveDob(){
+  const v=$('inDob').value; if(!/^\d{4}-\d{2}-\d{2}$/.test(v)){ msg('dobMsg','Chọn ngày sinh.'); return; }
+  const [y,m,d]=v.split('-'); const pwd=d+m+y;
+  try{
+    await set(P('dob/'+me.k), v);
+    await set(P('staff/'+me.k+'/h'), await sha(slug+'|'+me.k+'|'+pwd));
+    await set(P('staff/'+me.k+'/d'), 1);
+    me.hasDob=true; msg('dobMsg','Đã lưu. Mật khẩu mới của bạn là '+pwd+'.', true);
+  }catch(e){ msg('dobMsg','Lưu không được, thử lại.'); }
+}
+
+// ---- tuần đăng ký ----
+const TIMES=(()=>{ const a=[]; for(let m=6*60;m<=26*60;m+=30){ const h=Math.floor(m/60)%24; a.push(String(h).padStart(2,'0')+':'+String(m%60).padStart(2,'0')); } return a; })();
+async function renderWeeks(){
+  const box=$('weeks'); box.innerHTML='';
+  const w=windowInfo(), now=vnNow();
+  for(const wk of upcomingWeeks()){
+    const dl=deadlineOf(wk);
+    if(now>=dl && !LOCKED[wk]){ try{ await set(P('lockedWeeks/'+wk), now); LOCKED[wk]=now; }catch(e){} }
+    const locked=!!LOCKED[wk] || now>=dl;
+    const editable=!locked && w.inWin;
+    const reg=(await val('reg/'+wk+'/'+me.k))||null;
+    const days=[...Array(7)].map((_,i)=>addDaysIso(wk,i));
+    const state={}; days.forEach(d=>{ const r=reg && reg.days && reg.days[d]; state[d]=r?{...r}:{t:'',s:'08:00',e:'17:00'}; });
+    const card=document.createElement('div'); card.className='card';
+    const status = locked ? '<span class="pill lock">Đã khoá</span>' : (editable ? '<span class="pill open">Đang mở</span>' : '<span class="pill lock">Chưa đến giờ mở</span>');
+    card.innerHTML='<div class="top"><h2>Tuần '+dmy(days[0])+' – '+dmy(days[6])+'</h2>'+status+'</div>'
+      +'<div class="mute" style="margin:-4px 0 10px;">Hạn chót: '+fmtMoment(dl)+(reg&&reg.at?' · Đã gửi lúc '+fmtMoment(reg.at):' · Chưa gửi')+'</div>'
+      +'<table><thead><tr><th>Ngày</th><th>Đăng ký</th></tr></thead><tbody></tbody></table>'
+      +'<label class="f">Ghi chú</label><textarea '+(editable?'':'disabled')+' placeholder="VD: thứ 7 có thể ở lại thêm nếu cần">'+(reg&&reg.note?String(reg.note).replace(/</g,'&lt;'):'')+'</textarea>'
+      +'<div style="margin-top:12px;"><button class="pri" style="width:100%;" '+(editable?'':'disabled')+'>'+(reg?'Cập nhật đăng ký':'Gửi đăng ký')+'</button></div><div class="msg"></div>';
+    const tb=card.querySelector('tbody');
+    days.forEach(d=>{
+      const tr=document.createElement('tr');
+      const st=state[d];
+      const opt=(sel)=>TIMES.map(t=>'<option'+(t===sel?' selected':'')+'>'+t+'</option>').join('');
+      const draw=()=>{
+        tr.innerHTML='<td class="day">'+WD[wdOf(d)]+'<span>'+dmy(d).slice(0,5)+'</span></td><td>'
+          +'<div class="seg"><button data-t="off" class="off'+(st.t==='off'?' on':'')+'">Off</button><button data-t="all" class="all'+(st.t==='all'?' on':'')+'">Cả ngày</button><button data-t="rng" class="rng'+(st.t==='rng'?' on':'')+'">Khung giờ</button></div>'
+          +(st.t==='rng'?'<div class="times"><select data-k="s">'+opt(st.s)+'</select><span>→</span><select data-k="e">'+opt(st.e)+'</select></div>':'')+'</td>';
+        tr.querySelectorAll('.seg button').forEach(b=>{ b.disabled=!editable; b.onclick=()=>{ st.t=b.dataset.t; draw(); }; });
+        tr.querySelectorAll('select').forEach(s=>{ s.disabled=!editable; s.onchange=()=>{ st[s.dataset.k]=s.value; }; });
+      };
+      draw(); tb.appendChild(tr);
+    });
+    const btn=card.querySelector('button.pri'), m=card.querySelector('.msg'), note=card.querySelector('textarea');
+    btn.onclick=async()=>{
+      m.className='msg';
+      const miss=days.filter(d=>!state[d].t); if(miss.length){ m.textContent='Chọn Off / Cả ngày / Khung giờ cho: '+miss.map(d=>WD[wdOf(d)]).join(', '); m.className='msg bad'; return; }
+      const bad=days.filter(d=>state[d].t==='rng' && state[d].s===state[d].e); if(bad.length){ m.textContent='Giờ bắt đầu và kết thúc không được trùng nhau.'; m.className='msg bad'; return; }
+      if(vnNow()>=deadlineOf(wk) || !windowInfo().inWin){ m.textContent='Đã hết giờ đăng ký cho tuần này.'; m.className='msg bad'; return; }
+      const out={}; days.forEach(d=>{ const s=state[d]; out[d]= s.t==='rng'?{t:'rng',s:s.s,e:s.e}:{t:s.t}; });
+      btn.disabled=true;
+      try{ await set(P('reg/'+wk+'/'+me.k), {n:me.name, days:out, note:note.value.trim(), at:Date.now()}); m.textContent='Đã gửi đăng ký. Bạn có thể sửa lại trước hạn chót.'; m.className='msg ok'; setTimeout(renderWeeks,1200); }
+      catch(e){ m.textContent='Gửi không được, thử lại.'; m.className='msg bad'; btn.disabled=false; }
+    };
+    box.appendChild(card);
+  }
+}
+
+// ---- quản lý ----
+function fillAdmin(){
+  const wdOpts=v=>[5,6,0,1,2,3,4].map(i=>'<option value="'+i+'"'+(Number(v)===i?' selected':'')+'>'+WD[i]+'</option>').join('');
+  const tOpts=v=>{ const a=[]; for(let m=0;m<24*60;m+=30){ const t=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); a.push('<option'+(t===v?' selected':'')+'>'+t+'</option>'); } return a.join(''); };
+  $('odSel').innerHTML=wdOpts(CFG.od); $('otSel').innerHTML=tOpts(CFG.ot); $('cdSel').innerHTML=wdOpts(CFG.cd); $('ctSel').innerHTML=tOpts(CFG.ct);
+  $('noticeIn').value=CFG.notice||'';
+}
+async function adminLogin(){
+  msg('adminLoginMsg','');
+  const pwd=$('inAdminPwd').value; if(!pwd) return;
+  const h=await sha(slug+'|admin|'+pwd); const ah=(await val('cfg/ah'))||{};
+  if(!Object.values(ah).includes(h)){ msg('adminLoginMsg','Sai mật khẩu.'); return; }
+  admin=true; $('inAdminPwd').value=''; show('vAdminLogin',false); show('vAdmin',true); fillAdmin();
+}
+async function adminSave(){
+  const c={od:Number($('odSel').value), ot:$('otSel').value, cd:Number($('cdSel').value), ct:$('ctSel').value, notice:$('noticeIn').value.trim()};
+  try{ for(const k of Object.keys(c)) await set(P('cfg/'+k), c[k]); CFG={...CFG,...c}; renderHeader(); msg('adminMsg','Đã lưu cài đặt.',true); if(me) renderWeeks(); }
+  catch(e){ msg('adminMsg','Lưu không được, thử lại.'); }
+}
+function adminOut(){ admin=false; show('vAdmin',false); show(me?'vStaff':'vLogin',true); }
+
+$('btnLogin').onclick=doLogin;
+$('inPwd').addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
+$('btnDob').onclick=saveDob;
+$('btnLogout').onclick=()=>{ me=null; show('vStaff',false); show('btnLogout',false); show('vLogin',true); $('inCode').value=''; };
+$('btnAdmin').onclick=()=>{ if(!db) return; show('vLogin',false); show('vStaff',false); show('vAdmin',false); show('vAdminLogin',true); };
+$('btnAdminCancel').onclick=adminOut;
+$('btnAdminLogin').onclick=adminLogin;
+$('inAdminPwd').addEventListener('keydown',e=>{ if(e.key==='Enter') adminLogin(); });
+$('btnAdminSave').onclick=adminSave;
+$('btnAdminOut').onclick=adminOut;
+boot();
+</script>
+</body>
+</html>
