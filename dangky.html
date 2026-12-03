@@ -79,6 +79,11 @@
   }
   body.wide table.ov{ min-width:0; width:100%; font-size:13px; }
   body.wide table.ov td, body.wide table.ov th{ padding:8px 10px; }
+  .wtabs{ display:flex; gap:6px; margin-bottom:12px; }
+  .wtabs button{ flex:1; min-width:0; text-align:left; padding:8px 12px; font-size:13px; line-height:1.35; }
+  .wtabs button span{ display:block; font-weight:500; font-size:11.5px; color:var(--mute); }
+  .wtabs button.on{ background:var(--brand); border-color:var(--brand); color:#fff; }
+  .wtabs button.on span{ color:rgba(255,255,255,.85); }
   .linkbtn{ background:none; border:0; color:var(--mute); font-size:12px; text-decoration:underline; padding:6px; }
 </style>
 </head>
@@ -241,6 +246,7 @@ async function openStaff(){
   show('dobCard', !me.hasDob);
   LOCKED=(await val('lockedWeeks'))||{};
   await renderWeeks();
+  checkBirthday();
 }
 async function saveDob(){
   const v=$('inDob').value; if(!/^\d{4}-\d{2}-\d{2}$/.test(v)){ msg('dobMsg','Chọn ngày sinh.'); return; }
@@ -251,6 +257,92 @@ async function saveDob(){
     await set(P('staff/'+me.k+'/d'), 1);
     me.hasDob=true; msg('dobMsg','Đã lưu. Mật khẩu mới của bạn là '+pwd+'.', true);
   }catch(e){ msg('dobMsg','Lưu không được, thử lại.'); }
+}
+
+
+// ---- tab tuần ----
+function weekTabs(box){
+  const cards=[...box.querySelectorAll('.card[data-wk]')]; if(cards.length<2) return;
+  if(!cards.some(c=>c.dataset.wk===box._tab)) box._tab=(cards.find(c=>c.dataset.lk!=='1')||cards[0]).dataset.wk;
+  const bar=document.createElement('div'); bar.className='wtabs';
+  const apply=()=>{ cards.forEach(c=>c.classList.toggle('hide',c.dataset.wk!==box._tab)); bar.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.wk===box._tab)); };
+  cards.forEach(c=>{ const b=document.createElement('button'); b.dataset.wk=c.dataset.wk; b.innerHTML=c.dataset.a+'<span>'+c.dataset.s+'</span>'; b.onclick=()=>{ box._tab=c.dataset.wk; apply(); }; bar.appendChild(b); });
+  box.insertBefore(bar,cards[0]); apply();
+}
+// ---- thiệp sinh nhật riêng ----
+const bdLux=(c,W,H)=>{
+    const F='"Be Vietnam Pro", sans-serif', PF='"Playfair Display", Georgia, serif';
+    const GOLD='#d9b44a', CREAM='#f3ead3', MUTE='#a39a86', BG='#0f0e0c';
+    const rr=(x,y,w,h,r)=>{ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); };
+    const gg=(y0,y1)=>{ const g=c.createLinearGradient(0,y0,0,y1); g.addColorStop(0,'#f8e9a6'); g.addColorStop(.5,'#dcb54c'); g.addColorStop(1,'#a97b22'); return g; };
+    const ls=v=>{ try{ c.letterSpacing=v; }catch(e){} };
+    const strip=y=>{ const h=44; c.fillStyle='#050505'; c.fillRect(0,y,W,h);
+      c.fillStyle='rgba(217,180,74,.22)'; c.fillRect(0,y,W,1); c.fillRect(0,y+h-1,W,1);
+      for(let x=8;x<W;x+=24){ c.fillStyle='#d8cfb8'; rr(x,y+5,12,8,2); c.fill(); rr(x,y+h-13,12,8,2); c.fill(); }
+      for(let x=4;x<W;x+=58){ c.fillStyle='#231f17'; rr(x,y+17,52,10,1.5); c.fill(); } };
+    const star=(x,y,r,a)=>{ c.fillStyle='rgba(240,214,130,'+a+')'; c.beginPath(); c.moveTo(x,y-r); c.quadraticCurveTo(x,y,x+r,y); c.quadraticCurveTo(x,y,x,y+r); c.quadraticCurveTo(x,y,x-r,y); c.quadraticCurveTo(x,y,x,y-r); c.fill(); };
+    const orn=(y,half)=>{ c.strokeStyle='rgba(217,180,74,.75)'; c.lineWidth=1; c.beginPath(); c.moveTo(W/2-half,y); c.lineTo(W/2-14,y); c.moveTo(W/2+14,y); c.lineTo(W/2+half,y); c.stroke();
+      c.fillStyle=GOLD; c.beginPath(); c.moveTo(W/2,y-6); c.lineTo(W/2+6,y); c.lineTo(W/2,y+6); c.lineTo(W/2-6,y); c.closePath(); c.fill();
+      c.beginPath(); c.arc(W/2-half,y,1.8,0,7); c.arc(W/2+half,y,1.8,0,7); c.fill(); };
+    const sign=(y,txt)=>{ c.textAlign='center'; c.font='italic 600 13.5px '+F; const w=c.measureText(txt).width; c.fillStyle=GOLD; c.fillText(txt,W/2,y);
+      c.strokeStyle='rgba(217,180,74,.8)'; c.lineWidth=1; c.beginPath(); c.moveTo(W/2-w/2-38,y-4.5); c.lineTo(W/2-w/2-12,y-4.5); c.moveTo(W/2+w/2+12,y-4.5); c.lineTo(W/2+w/2+38,y-4.5); c.stroke(); };
+    const base=()=>{ c.fillStyle=BG; c.fillRect(0,0,W,H);
+      const g=c.createRadialGradient(W/2,40,10,W/2,40,W*0.75); g.addColorStop(0,'rgba(217,180,74,.20)'); g.addColorStop(1,'rgba(217,180,74,0)'); c.fillStyle=g; c.fillRect(0,0,W,H);
+      const v=c.createRadialGradient(W/2,H/2,Math.min(W,H)*0.3,W/2,H/2,Math.max(W,H)*0.75); v.addColorStop(0,'rgba(0,0,0,0)'); v.addColorStop(1,'rgba(0,0,0,.55)'); c.fillStyle=v; c.fillRect(0,0,W,H);
+      strip(0); strip(H-44);
+      c.strokeStyle='rgba(217,180,74,.55)'; c.lineWidth=1; c.strokeRect(16.5,58.5,W-33,H-117);
+      c.strokeStyle='rgba(217,180,74,.22)'; c.strokeRect(22.5,64.5,W-45,H-129);
+      [[16.5,58.5],[W-16.5,58.5],[16.5,H-58.5],[W-16.5,H-58.5]].forEach(([x,y])=>{ c.fillStyle=GOLD; c.beginPath(); c.moveTo(x,y-4); c.lineTo(x+4,y); c.lineTo(x,y+4); c.lineTo(x-4,y); c.fill(); }); };
+    const head=(cin,sub,topY)=>{ c.textAlign='center'; ls('4px'); c.fillStyle=GOLD; c.font='700 17px '+F; c.fillText(cin.toUpperCase(),W/2+2,topY); ls('0px');
+      c.fillStyle=gg(topY+18,topY+80); c.font='italic 700 58px '+PF; c.fillText('Happy Birthday',W/2,topY+72);
+      orn(topY+98,150); ls('3px'); c.fillStyle=CREAM; c.font='600 12.5px '+F; c.fillText(sub.toUpperCase(),W/2+1.5,topY+128); ls('0px');
+      [[60,topY+20,7,.9],[92,topY+52,4,.6],[W-62,topY+24,7,.9],[W-96,topY+58,4,.6],[130,topY+6,3,.5],[W-134,topY+2,3,.5]].forEach(a=>star(...a)); };
+    return {F,PF,GOLD,CREAM,MUTE,BG,rr,gg,ls,strip,star,orn,sign,base,head};
+  };
+function bdFonts(){ try{ if(!document.querySelector('link[data-bdfont]')){ const l=document.createElement('link'); l.rel='stylesheet'; l.setAttribute('data-bdfont','1'); l.href='https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,700&display=swap'; document.head.appendChild(l); }
+  return Promise.all(['italic 700 58px "Playfair Display"','700 56px "Playfair Display"','800 30px "Be Vietnam Pro"','italic 600 13px "Be Vietnam Pro"'].map(f=>document.fonts.load(f))); }catch(e){ return Promise.resolve(); } }
+function drawBdCard(cv,name,dd){
+  const W=600,H=740,S=2; cv.width=W*S; cv.height=H*S; cv.style.width='100%'; cv.style.maxWidth=W+'px';
+  const c=cv.getContext('2d'); c.scale(S,S); const L=bdLux(c,W,H); const {F,PF,GOLD,CREAM,MUTE,BG}=L;
+  const cin=CINEMAS[slug]||'Galaxy Cinema';
+  L.base(); L.head(cin,'Chúc mừng sinh nhật',110);
+  // vé mời
+  const tx=56, ty=290, tw=488, th=226, px=tx+338;
+  const tg=c.createLinearGradient(tx,ty,tx+tw,ty+th); tg.addColorStop(0,'#1d1912'); tg.addColorStop(1,'#14120d');
+  L.rr(tx,ty,tw,th,12); c.fillStyle=tg; c.fill(); c.strokeStyle=GOLD; c.lineWidth=1.4; c.stroke();
+  c.strokeStyle='rgba(217,180,74,.3)'; c.lineWidth=1; c.setLineDash([3,3]); L.rr(tx+9,ty+9,tw-18,th-18,8); c.stroke(); c.setLineDash([]);
+  [[tx,ty+th/2,15],[tx+tw,ty+th/2,15],[px,ty,9],[px,ty+th,9]].forEach(([x,y,r])=>{ c.fillStyle=BG; c.beginPath(); c.arc(x,y,r,0,7); c.fill(); c.strokeStyle=GOLD; c.lineWidth=1.4; c.beginPath(); c.arc(x,y,r,0,7); c.stroke(); });
+  c.strokeStyle='rgba(217,180,74,.65)'; c.lineWidth=1.2; c.setLineDash([5,5]); c.beginPath(); c.moveTo(px,ty+14); c.lineTo(px,ty+th-14); c.stroke(); c.setLineDash([]);
+  const mx=(tx+px)/2; c.textAlign='center';
+  L.ls('3px'); c.fillStyle='rgba(217,180,74,.85)'; c.font='700 11.5px '+F; c.fillText('VÉ MỜI ĐẶC BIỆT',mx+1.5,ty+46); L.ls('0px');
+  c.fillStyle=CREAM; c.font='500 14.5px '+F; c.fillText('Suất chiếu tuổi mới dành cho',mx,ty+82);
+  let s=30; c.font='800 '+s+'px '+F; while(c.measureText(name).width>px-tx-56 && s>17){ s-=1; c.font='800 '+s+'px '+F; }
+  c.fillStyle=L.gg(ty+100,ty+132); c.fillText(name,mx,ty+128);
+  c.strokeStyle='rgba(217,180,74,.45)'; c.lineWidth=1; c.beginPath(); c.moveTo(mx-90,ty+152); c.lineTo(mx+90,ty+152); c.stroke();
+  L.ls('1.5px'); c.fillStyle=MUTE; c.font='600 11.5px '+F; c.fillText('GHẾ VIP  ·  PHÒNG GALAXY',mx+0.75,ty+182); L.ls('0px');
+  const sx=(px+tx+tw)/2;
+  L.ls('2px'); c.fillStyle=MUTE; c.font='600 11px '+F; c.fillText('NGÀY',sx+1,ty+70); L.ls('0px');
+  c.fillStyle=L.gg(ty+80,ty+140); c.font='700 58px '+PF; c.fillText(dd.slice(0,2),sx,ty+138);
+  L.ls('2px'); c.fillStyle=GOLD; c.font='700 12px '+F; c.fillText('THÁNG '+Number(dd.slice(3,5)),sx+1,ty+168); L.ls('0px');
+  L.star(sx,ty+194,6,.9);
+  c.fillStyle=CREAM; c.font='500 15px '+F;
+  c.fillText('Chúc bạn tuổi mới thật vui, thật khoẻ và gặp nhiều may mắn.',W/2,ty+th+62);
+  c.fillText('Cảm ơn bạn đã luôn đồng hành cùng team!',W/2,ty+th+88);
+  L.sign(ty+th+134,'Ban quản lý '+cin);
+  [[44,ty+th+40,4,.5],[W-46,ty+th+70,5,.6],[70,ty-20,3,.5],[W-70,ty-24,4,.6]].forEach(a=>L.star(...a));
+}
+function showBdCard(name,dd){
+  const ov=document.createElement('div'); ov.style.cssText='position:fixed;inset:0;z-index:50;background:rgba(20,24,32,.6);display:flex;align-items:flex-start;justify-content:center;padding:14px;overflow:auto;';
+  ov.innerHTML='<div style="width:600px;max-width:100%;margin:auto 0;"><canvas></canvas><div style="display:flex;gap:8px;margin-top:10px;"><button class="pri" data-dl style="flex:1;">Tải ảnh thiệp</button><button data-x style="flex:1;">Đóng</button></div></div>';
+  const cv=ov.querySelector('canvas'); const draw=()=>drawBdCard(cv,name,dd);
+  ov.querySelector('[data-x]').onclick=()=>ov.remove(); ov.addEventListener('click',e=>{ if(e.target===ov) ov.remove(); });
+  ov.querySelector('[data-dl]').onclick=()=>{ const a=document.createElement('a'); a.href=cv.toDataURL('image/png'); a.download='Happy_Birthday_'+String(name).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').replace(/[^A-Za-z0-9]+/g,'_')+'.png'; document.body.appendChild(a); a.click(); a.remove(); };
+  document.body.appendChild(ov); draw();
+  bdFonts().then(()=>{ if(document.body.contains(ov)) draw(); }).catch(()=>{});
+}
+async function checkBirthday(){
+  try{ const dob=await val('dob/'+me.k); if(!/^\d{4}-\d{2}-\d{2}$/.test(String(dob||''))) return;
+    const t=vnParts(vnNow()); if(Number(dob.slice(5,7))===t.m+1 && Number(dob.slice(8,10))===t.d) showBdCard(me.name, dob.slice(8,10)+'/'+dob.slice(5,7)); }catch(e){}
 }
 
 // ---- tuần đăng ký ----
@@ -266,7 +358,7 @@ async function renderWeeks(box, ctx, preview){
     const reg=preview?null:((await val('reg/'+wk+'/'+ctx.k))||null);
     const days=[...Array(7)].map((_,i)=>addDaysIso(wk,i));
     const state={}; days.forEach(d=>{ const r=reg && reg.days && reg.days[d]; state[d]=r?{...r}:{t:'',s:'08:00',e:'17:00'}; });
-    const card=document.createElement('div'); card.className='card';
+    const card=document.createElement('div'); card.className='card'; card.dataset.wk=wk; card.dataset.lk=locked?'1':''; card.dataset.a=dmy(days[0]).slice(0,5)+' – '+dmy(days[6]).slice(0,5); card.dataset.s=locked?'Đã khoá':((!locked&&w.inWin)?'Đang mở':'Chưa mở');
     const status = '<span style="white-space:nowrap;">'+(preview?'<span class="pill open" style="margin-right:6px;">Xem thử</span>':'')+(locked ? '<span class="pill lock">Đã khoá</span>' : ((!locked && w.inWin) ? '<span class="pill open">Đang mở</span>' : '<span class="pill lock">Chưa đến giờ mở</span>'))+'</span>';
     card.innerHTML='<div class="top"><h2>Tuần '+dmy(days[0])+' – '+dmy(days[6])+'</h2>'+status+'</div>'
       +'<div class="mute" style="margin:-4px 0 10px;">Hạn chót: '+fmtMoment(dl)+(reg&&reg.at?' · Đã gửi lúc '+fmtMoment(reg.at):' · Chưa gửi')+'</div>'
@@ -301,6 +393,7 @@ async function renderWeeks(box, ctx, preview){
     };
     box.appendChild(card);
   }
+  weekTabs(box);
 }
 
 // ---- quản lý ----
@@ -319,14 +412,14 @@ async function renderOverview(){
   for(const wk of upcomingWeeks()){
     const R=(await val('reg/'+wk))||{}; const days=[...Array(7)].map((_,i)=>addDaysIso(wk,i));
     const done=keys.filter(k=>R[k]).length; const locked=!!LOCKED[wk]||now>=deadlineOf(wk);
-    h+='<div class="card"><div class="top"><h2>Tuần '+dmy(days[0])+' – '+dmy(days[6])+'</h2><span class="pill '+(locked?'lock':'open')+'">'+(locked?'Đã khoá':'Đang mở')+'</span></div>'
+    h+='<div class="card" data-wk="'+wk+'" data-lk="'+(locked?'1':'')+'" data-a="'+dmy(days[0]).slice(0,5)+' – '+dmy(days[6]).slice(0,5)+'" data-s="'+(locked?'Đã khoá':'Đang mở')+' · '+done+'/'+keys.length+'"><div class="top"><h2>Tuần '+dmy(days[0])+' – '+dmy(days[6])+'</h2><span class="pill '+(locked?'lock':'open')+'">'+(locked?'Đã khoá':'Đang mở')+'</span></div>'
       +'<div class="mute" style="margin:-4px 0 10px;">Hạn chót: '+fmtMoment(deadlineOf(wk))+' · Đã đăng ký <b>'+done+'/'+keys.length+'</b></div>'
       +'<div class="scroll"><table class="ov"><thead><tr><th>MSNV</th><th>Nhân viên</th>'+days.map(d=>'<th>'+WD[wdOf(d)].replace('Chủ nhật','CN')+'<br>'+dmy(d).slice(0,5)+'</th>').join('')+'<th>Gửi lúc</th><th>Ghi chú</th></tr></thead><tbody>'
       +keys.map(k=>{ const r=R[k]; return '<tr><td>'+k+'</td><td>'+String(staff[k].n||'').replace(/</g,'&lt;')+'</td>'+days.map(d=>cellOf(r&&r.days&&r.days[d])).join('')+'<td'+(r?'':' class="miss"')+'>'+(r&&r.at?fmtMoment(r.at).replace(' lúc',''):'Chưa đăng ký')+'</td><td>'+(r&&r.note?String(r.note).replace(/</g,'&lt;'):'')+'</td></tr>'; }).join('')
       +'</tbody></table></div></div>';
   }
   if(!keys.length) h='<div class="card mute">Chưa có danh sách nhân viên. Mở dashboard của rạp 1 lần để đẩy danh sách MSNV lên.</div>';
-  box.innerHTML=h;
+  box.innerHTML=h; weekTabs(box);
 }
 function setTab(t){ ['Ov','Cfg','Pv'].forEach(x=>show('tab'+x, x===t)); document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===t));
   if(t==='Ov') renderOverview(); if(t==='Cfg') fillAdmin(); if(t==='Pv') renderWeeks($('pvWeeks'), {k:'0000', name:'Nhân viên mẫu'}, true); }
