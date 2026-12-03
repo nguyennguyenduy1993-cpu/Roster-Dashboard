@@ -138,7 +138,7 @@
     <div id="tabOv"></div>
     <div id="tabCfg" class="card hide">
       <h2>Khung đăng ký hàng tuần</h2>
-      <div class="mute">Nhân viên chỉ gửi được đăng ký trong khung mở. Đến giờ khoá, tuần gần nhất bị khoá vĩnh viễn (không mở lại được); tuần sau vẫn mở. Tuần làm việc tính từ Thứ 6 đến Thứ 5.</div>
+      <div class="mute">Nhân viên chỉ gửi được đăng ký trong khung mở. Đến giờ khoá, tuần gần nhất bị khoá vĩnh viễn (không mở lại được); tuần sau vẫn mở. Tuần làm việc tính từ Thứ 6 đến Thứ 5. Tuần chưa tới giờ mở thì bấm <b>Mở lịch tuần này</b> ở tab Lịch đăng ký.</div>
       <label class="f">Mở đăng ký từ</label>
       <div class="row"><select id="odSel" style="flex:1;"></select><select id="otSel" style="flex:1;"></select></div>
       <label class="f">Khoá đăng ký lúc</label>
@@ -168,7 +168,7 @@ const show=(id,on)=>$(id).classList.toggle('hide',!on);
 const msg=(id,t,ok)=>{ const m=$(id); m.textContent=t; m.className='msg '+(t?(ok?'ok':'bad'):''); };
 
 const slug=new URLSearchParams(location.search).get('r')||'';
-let db=null, BASE='', CFG={...DEF_CFG}, STAFF={}, me=null, admin=false, LOCKED={};
+let db=null, BASE='', CFG={...DEF_CFG}, STAFF={}, me=null, admin=false, LOCKED={}, FORCE={};
 
 // ---- thời gian theo giờ Việt Nam (UTC+7) ----
 const OFF=7*3600e3;
@@ -200,6 +200,7 @@ function renderHeader(){
   show('noticeBox', true);
   $('noticeText').textContent = CFG.notice || 'Chưa có thông báo.';
   const w=windowInfo();
+  if(!w.inWin){ const fw=upcomingWeeks().find(wk=>FORCE[wk] && !LOCKED[wk] && vnNow()<deadlineOf(wk)); if(fw){ $('windowText').innerHTML='<span class="pill open">Đang mở đăng ký</span> &nbsp;Tuần '+dmy(fw).slice(0,5)+' khoá lúc '+fmtMoment(deadlineOf(fw)); return; } }
   $('windowText').innerHTML = w.inWin ? '<span class="pill open">Đang mở đăng ký</span> &nbsp;Khoá lúc '+fmtMoment(w.close)
     : '<span class="pill lock">Ngoài giờ đăng ký</span> &nbsp;'+(w.nextOpen?'Mở lại '+fmtMoment(w.nextOpen):'');
 }
@@ -210,7 +211,7 @@ async function boot(){
   try{
     const app=initializeApp({ apiKey:"AIzaSyAJOwkd9OzhC6MdW9wsG5F8boyZmXJ3G9Q", authDomain:"roster-dashboard-b536d.firebaseapp.com", databaseURL:"https://roster-dashboard-b536d-default-rtdb.asia-southeast1.firebasedatabase.app", projectId:"roster-dashboard-b536d" });
     await signInAnonymously(getAuth(app)); db=getDatabase(app); BASE='cinemas/'+slug+'/dangky/';
-    CFG={...DEF_CFG, ...((await val('cfg'))||{})};
+    CFG={...DEF_CFG, ...((await val('cfg'))||{})}; FORCE=(await val('forceOpen'))||{};
   }catch(e){ $('cinemaName').textContent=CINEMAS[slug]+' – không kết nối được máy chủ, thử lại sau.'; return; }
   show('vLogin',true);
 }
@@ -244,7 +245,7 @@ async function openStaff(){
   show('vLogin',false); show('vStaff',true); show('btnLogout',true); renderHeader();
   $('staffName').textContent=me.name+' · MSNV '+me.k;
   show('dobCard', !me.hasDob);
-  LOCKED=(await val('lockedWeeks'))||{};
+  LOCKED=(await val('lockedWeeks'))||{}; FORCE=(await val('forceOpen'))||{};
   await renderWeeks();
   checkBirthday();
 }
@@ -342,7 +343,10 @@ function showBdCard(name,dd){
 }
 async function checkBirthday(){
   try{ const dob=await val('dob/'+me.k); if(!/^\d{4}-\d{2}-\d{2}$/.test(String(dob||''))) return;
-    const t=vnParts(vnNow()); if(Number(dob.slice(5,7))===t.m+1 && Number(dob.slice(8,10))===t.d) showBdCard(me.name, dob.slice(8,10)+'/'+dob.slice(5,7)); }catch(e){}
+    const t=vnParts(vnNow()); if(Number(dob.slice(5,7))!==t.m+1) return;
+    const ym=t.y+'-'+String(t.m+1).padStart(2,'0'); let seen=null; try{ seen=await val('bdSeen/'+me.k); }catch(e){}
+    if(seen===ym) return; try{ await set(P('bdSeen/'+me.k), ym); }catch(e){}
+    showBdCard(me.name, dob.slice(8,10)+'/'+dob.slice(5,7)); }catch(e){}
 }
 
 // ---- tuần đăng ký ----
@@ -354,12 +358,13 @@ async function renderWeeks(box, ctx, preview){
     const dl=deadlineOf(wk);
     if(!preview && now>=dl && !LOCKED[wk]){ try{ await set(P('lockedWeeks/'+wk), now); LOCKED[wk]=now; }catch(e){} }
     const locked=!!LOCKED[wk] || now>=dl;
-    const editable=preview ? true : (!locked && w.inWin);
+    const isOpen=!locked && (w.inWin || !!FORCE[wk]);
+    const editable=preview ? true : isOpen;
     const reg=preview?null:((await val('reg/'+wk+'/'+ctx.k))||null);
     const days=[...Array(7)].map((_,i)=>addDaysIso(wk,i));
     const state={}; days.forEach(d=>{ const r=reg && reg.days && reg.days[d]; state[d]=r?{...r}:{t:'',s:'08:00',e:'17:00'}; });
-    const card=document.createElement('div'); card.className='card'; card.dataset.wk=wk; card.dataset.lk=locked?'1':''; card.dataset.a=dmy(days[0]).slice(0,5)+' – '+dmy(days[6]).slice(0,5); card.dataset.s=locked?'Đã khoá':((!locked&&w.inWin)?'Đang mở':'Chưa mở');
-    const status = '<span style="white-space:nowrap;">'+(preview?'<span class="pill open" style="margin-right:6px;">Xem thử</span>':'')+(locked ? '<span class="pill lock">Đã khoá</span>' : ((!locked && w.inWin) ? '<span class="pill open">Đang mở</span>' : '<span class="pill lock">Chưa đến giờ mở</span>'))+'</span>';
+    const card=document.createElement('div'); card.className='card'; card.dataset.wk=wk; card.dataset.lk=locked?'1':''; card.dataset.a=dmy(days[0]).slice(0,5)+' – '+dmy(days[6]).slice(0,5); card.dataset.s=locked?'Đã khoá':(isOpen?'Đang mở':'Chưa mở');
+    const status = '<span style="white-space:nowrap;">'+(preview?'<span class="pill open" style="margin-right:6px;">Xem thử</span>':'')+(locked ? '<span class="pill lock">Đã khoá</span>' : (isOpen ? '<span class="pill open">Đang mở</span>' : '<span class="pill lock">Chưa đến giờ mở</span>'))+'</span>';
     card.innerHTML='<div class="top"><h2>Tuần '+dmy(days[0])+' – '+dmy(days[6])+'</h2>'+status+'</div>'
       +'<div class="mute" style="margin:-4px 0 10px;">Hạn chót: '+fmtMoment(dl)+(reg&&reg.at?' · Đã gửi lúc '+fmtMoment(reg.at):' · Chưa gửi')+'</div>'
       +'<div class="dg"></div>'
@@ -385,7 +390,7 @@ async function renderWeeks(box, ctx, preview){
       const miss=days.filter(d=>!state[d].t); if(miss.length){ m.textContent='Chọn Off / Cả ngày / Khung giờ cho: '+miss.map(d=>WD[wdOf(d)]).join(', '); m.className='msg bad'; return; }
       const bad=days.filter(d=>state[d].t==='rng' && state[d].s===state[d].e); if(bad.length){ m.textContent='Giờ bắt đầu và kết thúc không được trùng nhau.'; m.className='msg bad'; return; }
       if(preview){ m.textContent='Chế độ xem thử – không gửi dữ liệu. Nhân viên bấm nút này sẽ gửi đăng ký lên hệ thống.'; m.className='msg ok'; return; }
-      if(vnNow()>=deadlineOf(wk) || !windowInfo().inWin){ m.textContent='Đã hết giờ đăng ký cho tuần này.'; m.className='msg bad'; return; }
+      if(vnNow()>=deadlineOf(wk) || !(windowInfo().inWin || FORCE[wk])){ m.textContent='Đã hết giờ đăng ký cho tuần này.'; m.className='msg bad'; return; }
       const out={}; days.forEach(d=>{ const s=state[d]; out[d]= s.t==='rng'?{t:'rng',s:s.s,e:s.e}:{t:s.t}; });
       btn.disabled=true;
       try{ await set(P('reg/'+wk+'/'+ctx.k), {n:ctx.name, days:out, note:note.value.trim(), at:Date.now()}); m.textContent='Đã gửi đăng ký. Bạn có thể sửa lại trước hạn chót.'; m.className='msg ok'; setTimeout(()=>renderWeeks(box,ctx,preview),1200); }
@@ -406,13 +411,14 @@ function fillAdmin(){
 const cellOf=d=>!d?'<td class="miss">—</td>':(d.t==='off'?'<td class="c-off">Off</td>':(d.t==='all'?'<td class="c-all">Cả ngày</td>':'<td class="c-rng">'+d.s+'–'+d.e+'</td>'));
 async function renderOverview(){
   const box=$('tabOv'); box.innerHTML='<div class="card mute">Đang tải…</div>';
-  const staff=(await val('staff'))||{}; LOCKED=(await val('lockedWeeks'))||{};
+  const staff=(await val('staff'))||{}; LOCKED=(await val('lockedWeeks'))||{}; FORCE=(await val('forceOpen'))||{}; const W0=windowInfo();
   const keys=Object.keys(staff).sort((a,b)=>String(staff[a].n).localeCompare(String(staff[b].n),'vi'));
   let h=''; const now=vnNow();
   for(const wk of upcomingWeeks()){
     const R=(await val('reg/'+wk))||{}; const days=[...Array(7)].map((_,i)=>addDaysIso(wk,i));
     const done=keys.filter(k=>R[k]).length; const locked=!!LOCKED[wk]||now>=deadlineOf(wk);
-    h+='<div class="card" data-wk="'+wk+'" data-lk="'+(locked?'1':'')+'" data-a="'+dmy(days[0]).slice(0,5)+' – '+dmy(days[6]).slice(0,5)+'" data-s="'+(locked?'Đã khoá':'Đang mở')+' · '+done+'/'+keys.length+'"><div class="top"><h2>Tuần '+dmy(days[0])+' – '+dmy(days[6])+'</h2><span class="pill '+(locked?'lock':'open')+'">'+(locked?'Đã khoá':'Đang mở')+'</span></div>'
+    const isOpen=!locked && (W0.inWin || !!FORCE[wk]); const stx=locked?'Đã khoá':(isOpen?'Đang mở':'Chưa mở');
+    h+='<div class="card" data-wk="'+wk+'" data-lk="'+(locked?'1':'')+'" data-a="'+dmy(days[0]).slice(0,5)+' – '+dmy(days[6]).slice(0,5)+'" data-s="'+stx+' · '+done+'/'+keys.length+'"><div class="top"><h2>Tuần '+dmy(days[0])+' – '+dmy(days[6])+'</h2><span style="white-space:nowrap;">'+((!locked&&!isOpen)?'<button class="pri" data-force="'+wk+'" style="padding:6px 12px;font-size:12.5px;margin-right:8px;">Mở lịch tuần này</button>':'')+'<span class="pill '+(isOpen?'open':'lock')+'">'+stx+'</span></span></div>'
       +'<div class="mute" style="margin:-4px 0 10px;">Hạn chót: '+fmtMoment(deadlineOf(wk))+' · Đã đăng ký <b>'+done+'/'+keys.length+'</b></div>'
       +'<div class="scroll"><table class="ov"><thead><tr><th>MSNV</th><th>Nhân viên</th>'+days.map(d=>'<th>'+WD[wdOf(d)].replace('Chủ nhật','CN')+'<br>'+dmy(d).slice(0,5)+'</th>').join('')+'<th>Gửi lúc</th><th>Ghi chú</th></tr></thead><tbody>'
       +keys.map(k=>{ const r=R[k]; return '<tr><td>'+k+'</td><td>'+String(staff[k].n||'').replace(/</g,'&lt;')+'</td>'+days.map(d=>cellOf(r&&r.days&&r.days[d])).join('')+'<td'+(r?'':' class="miss"')+'>'+(r&&r.at?fmtMoment(r.at).replace(' lúc',''):'Chưa đăng ký')+'</td><td>'+(r&&r.note?String(r.note).replace(/</g,'&lt;'):'')+'</td></tr>'; }).join('')
@@ -420,6 +426,9 @@ async function renderOverview(){
   }
   if(!keys.length) h='<div class="card mute">Chưa có danh sách nhân viên. Mở dashboard của rạp 1 lần để đẩy danh sách MSNV lên.</div>';
   box.innerHTML=h; weekTabs(box);
+  box.querySelectorAll('[data-force]').forEach(b=>b.onclick=async()=>{ const wk=b.dataset.force;
+    if(!confirm('Mở đăng ký ngay cho tuần '+dmy(wk)+'? Tuần này sẽ tự khoá theo hạn chót '+fmtMoment(deadlineOf(wk))+'.')) return;
+    b.disabled=true; try{ await set(P('forceOpen/'+wk), Date.now()); FORCE[wk]=Date.now(); const keep=box._tab; await renderOverview(); box._tab=keep; renderHeader(); }catch(e){ b.disabled=false; alert('Mở không được, thử lại.'); } });
 }
 function setTab(t){ ['Ov','Cfg','Pv'].forEach(x=>show('tab'+x, x===t)); document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===t));
   if(t==='Ov') renderOverview(); if(t==='Cfg') fillAdmin(); if(t==='Pv') renderWeeks($('pvWeeks'), {k:'0000', name:'Nhân viên mẫu'}, true); }
