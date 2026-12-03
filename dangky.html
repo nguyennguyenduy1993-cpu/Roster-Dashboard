@@ -123,6 +123,7 @@
       <div style="margin-top:10px;"><button class="pri" id="btnDob">Lưu ngày sinh</button></div>
       <div class="msg" id="dobMsg"></div>
     </div>
+    <div id="bdAgain" class="hide" style="margin-bottom:12px;"><button id="btnBdAgain" style="width:100%;background:#16130d;color:#e6c35c;border:1px solid #d9b44a;font-weight:700;">🎂 Xem lại thiệp sinh nhật</button></div>
     <div id="weeks"></div>
   </div>
 
@@ -300,8 +301,8 @@ const bdLux=(c,W,H)=>{
       [[60,topY+20,7,.9],[92,topY+52,4,.6],[W-62,topY+24,7,.9],[W-96,topY+58,4,.6],[130,topY+6,3,.5],[W-134,topY+2,3,.5]].forEach(a=>star(...a)); };
     return {F,PF,GOLD,CREAM,MUTE,BG,rr,gg,ls,strip,star,orn,sign,base,head};
   };
-function bdFonts(){ try{ if(!document.querySelector('link[data-bdfont]')){ const l=document.createElement('link'); l.rel='stylesheet'; l.setAttribute('data-bdfont','1'); l.href='https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,700&display=swap'; document.head.appendChild(l); }
-  return Promise.all(['italic 700 58px "Playfair Display"','700 56px "Playfair Display"','800 30px "Be Vietnam Pro"','italic 600 13px "Be Vietnam Pro"'].map(f=>document.fonts.load(f))); }catch(e){ return Promise.resolve(); } }
+function bdFonts(txt){ try{ if(!document.querySelector('link[data-bdfont]')){ const l=document.createElement('link'); l.rel='stylesheet'; l.setAttribute('data-bdfont','1'); l.href='https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,700&display=swap'; document.head.appendChild(l); }
+  return Promise.all(['italic 700 58px "Playfair Display"','700 56px "Playfair Display"','800 30px "Be Vietnam Pro"','700 17px "Be Vietnam Pro"','600 13px "Be Vietnam Pro"','500 15px "Be Vietnam Pro"','italic 600 13px "Be Vietnam Pro"'].map(f=>document.fonts.load(f, 'ÀÁẢÃẠĂẮẰẲẴẶÂẤẦẨẪẬĐÈÉẺẼẸÊẾỀỂỄỆÌÍỈĨỊÒÓỎÕỌÔỐỒỔỖỘƠỚỜỞỠỢÙÚỦŨỤƯỨỪỬỮỰỲÝỶỸỴàáảãạăắằẳẵặâấầẩẫậđèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵ '+String(txt||'').normalize('NFC')))); }catch(e){ return Promise.resolve(); } }
 function drawBdCard(cv,name,dd){
   const W=600,H=740,S=2; cv.width=W*S; cv.height=H*S; cv.style.width='100%'; cv.style.maxWidth=W+'px';
   const c=cv.getContext('2d'); c.scale(S,S); const L=bdLux(c,W,H); const {F,PF,GOLD,CREAM,MUTE,BG}=L;
@@ -317,8 +318,14 @@ function drawBdCard(cv,name,dd){
   const mx=(tx+px)/2; c.textAlign='center';
   L.ls('3px'); c.fillStyle='rgba(217,180,74,.85)'; c.font='700 11.5px '+F; c.fillText('VÉ MỜI ĐẶC BIỆT',mx+1.5,ty+46); L.ls('0px');
   c.fillStyle=CREAM; c.font='500 14.5px '+F; c.fillText('Suất chiếu tuổi mới dành cho',mx,ty+82);
-  let s=30; c.font='800 '+s+'px '+F; while(c.measureText(name).width>px-tx-56 && s>17){ s-=1; c.font='800 '+s+'px '+F; }
-  c.fillStyle=L.gg(ty+100,ty+132); c.fillText(name,mx,ty+128);
+  const nm=String(name||'').normalize('NFC').trim(), maxW=px-tx-50; let NF=F; try{ if(document.fonts && !document.fonts.check('800 30px "Be Vietnam Pro"', nm)) NF='-apple-system, "Segoe UI", Roboto, Arial, sans-serif'; }catch(e){}
+  let s=30; c.font='800 '+s+'px '+NF;
+  while(c.measureText(nm).width>maxW && s>22){ s-=1; c.font='800 '+s+'px '+NF; }
+  c.fillStyle=L.gg(ty+96,ty+146);
+  if(c.measureText(nm).width<=maxW){ c.fillText(nm,mx,ty+128); }
+  else { const ws=nm.split(/\s+/); let best=[nm,''], bd=1e9; for(let i=1;i<ws.length;i++){ const a=ws.slice(0,i).join(' '), b=ws.slice(i).join(' '); const d=Math.abs(c.measureText(a).width-c.measureText(b).width); if(d<bd){ bd=d; best=[a,b]; } }
+    s=24; c.font='800 '+s+'px '+NF; while(Math.max(c.measureText(best[0]).width,c.measureText(best[1]).width)>maxW && s>15){ s-=1; c.font='800 '+s+'px '+NF; }
+    c.fillText(best[0],mx,ty+114); c.fillText(best[1],mx,ty+142); }
   c.strokeStyle='rgba(217,180,74,.45)'; c.lineWidth=1; c.beginPath(); c.moveTo(mx-90,ty+152); c.lineTo(mx+90,ty+152); c.stroke();
   L.ls('1.5px'); c.fillStyle=MUTE; c.font='600 11.5px '+F; c.fillText('GHẾ VIP  ·  PHÒNG GALAXY',mx+0.75,ty+182); L.ls('0px');
   const sx=(px+tx+tw)/2;
@@ -339,14 +346,15 @@ function showBdCard(name,dd){
   ov.querySelector('[data-x]').onclick=()=>ov.remove(); ov.addEventListener('click',e=>{ if(e.target===ov) ov.remove(); });
   ov.querySelector('[data-dl]').onclick=()=>{ const a=document.createElement('a'); a.href=cv.toDataURL('image/png'); a.download='Happy_Birthday_'+String(name).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').replace(/[^A-Za-z0-9]+/g,'_')+'.png'; document.body.appendChild(a); a.click(); a.remove(); };
   document.body.appendChild(ov); draw();
-  bdFonts().then(()=>{ if(document.body.contains(ov)) draw(); }).catch(()=>{});
+  bdFonts(name+' '+(CINEMAS[slug]||'')).then(()=>{ if(document.body.contains(ov)) draw(); }).catch(()=>{});
 }
 async function checkBirthday(){
   try{ const dob=await val('dob/'+me.k); if(!/^\d{4}-\d{2}-\d{2}$/.test(String(dob||''))) return;
     const t=vnParts(vnNow()); if(Number(dob.slice(5,7))!==t.m+1) return;
+    const dd=dob.slice(8,10)+'/'+dob.slice(5,7); show('bdAgain',true); $('btnBdAgain').onclick=()=>showBdCard(me.name, dd);
     const ym=t.y+'-'+String(t.m+1).padStart(2,'0'); let seen=null; try{ seen=await val('bdSeen/'+me.k); }catch(e){}
     if(seen===ym) return; try{ await set(P('bdSeen/'+me.k), ym); }catch(e){}
-    showBdCard(me.name, dob.slice(8,10)+'/'+dob.slice(5,7)); }catch(e){}
+    showBdCard(me.name, dd); }catch(e){}
 }
 
 // ---- tuần đăng ký ----
@@ -446,7 +454,7 @@ async function adminSave(){
 $('btnLogin').onclick=doLogin;
 $('inPwd').addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
 $('btnDob').onclick=saveDob;
-$('btnLogout').onclick=()=>{ me=null; admin=false; document.body.classList.remove('wide'); ['vStaff','vAdmin','btnLogout','noticeBox'].forEach(x=>show(x,false)); show('vLogin',true); $('inCode').value=''; $('inPwd').value=''; ['tabOv','pvWeeks','weeks'].forEach(x=>$(x).innerHTML=''); };
+$('btnLogout').onclick=()=>{ me=null; admin=false; document.body.classList.remove('wide'); ['vStaff','vAdmin','btnLogout','noticeBox','bdAgain'].forEach(x=>show(x,false)); show('vLogin',true); $('inCode').value=''; $('inPwd').value=''; ['tabOv','pvWeeks','weeks'].forEach(x=>$(x).innerHTML=''); };
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 $('btnAdminSave').onclick=adminSave;
 boot();
