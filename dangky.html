@@ -225,10 +225,13 @@ const P=p=>BASE+p;
 const val=p=>rest(BASE+p);
 
 function renderNotice(txt){
-  const box=$('noticeText'); const lines=String(txt||'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  const box=$('noticeText');
+  // tách ý đánh số nằm giữa dòng: "...làm. 3. Hạn chế..." -> 2 dòng
+  const lines=[]; String(txt||'').split(/\r?\n/).forEach(s=>{ s.split(/(?<=[.!?…]["”']?)\s+(?=\d{1,2}\s*[.)]\s+\S)/).forEach(x=>{ x=x.trim(); if(x) lines.push(x); }); });
   if(!lines.length){ box.className='notice'; box.textContent='Chưa có thông báo.'; return; }
   const items=[]; lines.forEach(l=>{ const m=l.match(/^(\d+)\s*[.)\-:]\s*(.*)$/) || l.match(/^[-•*+]\s+(.*)$/);
-    if(m){ items.push({n:m.length>2?m[1]:'', p:[m.length>2?m[2]:m[1]]}); } else if(items.length){ items[items.length-1].p.push(l); } else items.push({n:'',p:[l]}); });
+    const last=items[items.length-1]; const prevEnd=last && /[.!?…]["”']?$/.test(last.p[last.p.length-1]);
+    if(m){ items.push({n:m.length>2?m[1]:'', p:[m.length>2?m[2]:m[1]]}); } else if(last && !prevEnd){ last.p.push(l); } else items.push({n:'',p:[l]}); });
   const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
   box.className='notice nlist';
   box.innerHTML=items.map((it,i)=>'<div class="ni">'+(it.n?'<span class="nn">'+esc(it.n)+'</span>':'<span class="nd"></span>')+'<div class="nt">'+it.p.map(esc).join('<br>')+'</div></div>').join('');
