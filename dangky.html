@@ -4,8 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Đăng ký ca làm – Galaxy Cinema</title>
+<link rel="preconnect" href="https://roster-dashboard-b536d-default-rtdb.asia-southeast1.firebasedatabase.app" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
 <style>
   :root{ --bg:#f3f5f9; --card:#fff; --ink:#1f2430; --mute:#5b6270; --line:#dfe3ea; --brand:#1f5fbf; --brand-soft:#e8f0fc; --ok:#1f7a45; --ok-soft:#e7f5ec; --bad:#b42323; --bad-soft:#fdecec; --warn-soft:#fff6e0; }
   *{ box-sizing:border-box; }
@@ -26,6 +28,12 @@
   .msg.ok{ display:block; background:var(--ok-soft); color:var(--ok); }
   .msg.bad{ display:block; background:var(--bad-soft); color:var(--bad); }
   .notice{ background:var(--warn-soft); border:1px solid #f0dca8; border-radius:10px; padding:10px 12px; white-space:pre-wrap; font-size:13px; }
+  .notice.nlist{ white-space:normal; padding:4px 14px; }
+  .nlist .ni{ display:flex; gap:10px; align-items:flex-start; padding:9px 0; border-top:1px dashed #ecd9a6; line-height:1.55; font-size:13.5px; }
+  .nlist .ni:first-child{ border-top:0; }
+  .nlist .nn{ flex:none; width:22px; height:22px; border-radius:50%; background:#b7791f; color:#fff; font-size:12px; font-weight:700; display:inline-flex; align-items:center; justify-content:center; margin-top:1px; }
+  .nlist .nd{ flex:none; width:7px; height:7px; border-radius:50%; background:#b7791f; margin:8px 7px 0 8px; }
+  .nlist .nt{ flex:1; min-width:0; }
   .pill{ display:inline-block; font-size:11.5px; font-weight:700; padding:3px 9px; border-radius:20px; }
   .pill.open{ background:var(--ok-soft); color:var(--ok); }
   .pill.lock{ background:#eceef2; color:var(--mute); }
@@ -105,6 +113,7 @@
     <input id="inCode" autocomplete="username" placeholder="VD: 008158">
     <label class="f">Mật khẩu</label>
     <input id="inPwd" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Ngày sinh ddmmyyyy (chưa cập nhật: 123456)">
+    <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--mute);cursor:pointer;user-select:none;"><input type="checkbox" id="chkRemember" style="width:18px;height:18px;margin:0;padding:0;flex:none;accent-color:var(--brand);"> Nhớ MSNV và mật khẩu trên máy này</label>
     <div style="margin-top:14px;"><button class="pri" id="btnLogin" style="width:100%;">Đăng nhập</button></div>
     <div class="msg" id="loginMsg"></div>
   </div>
@@ -145,7 +154,7 @@
       <label class="f">Khoá đăng ký lúc</label>
       <div class="row"><select id="cdSel" style="flex:1;"></select><select id="ctSel" style="flex:1;"></select></div>
       <label class="f">Thông báo / điều kiện đăng ký gửi đến nhân viên</label>
-      <textarea id="noticeIn" placeholder="VD: Mỗi bạn đăng ký tối thiểu 3 ngày/tuần, cuối tuần ít nhất 1 ngày..."></textarea>
+      <textarea id="noticeIn" style="min-height:190px;" placeholder="Mỗi ý một dòng, đánh số 1. 2. 3. … VD:&#10;1. Deadline đăng ký 12:00 Thứ 3 hằng tuần.&#10;2. Tối thiểu 4 ca/tuần."></textarea>
       <div style="margin-top:12px;"><button class="pri" id="btnAdminSave">Lưu cài đặt</button></div>
       <div class="msg" id="adminMsg"></div>
     </div>
@@ -157,9 +166,27 @@
 </div>
 
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getDatabase, ref, set, get } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+// Đọc/ghi Firebase qua REST (không tải SDK, không mở websocket) để vào link nhanh trên điện thoại.
+const API_KEY="AIzaSyAJOwkd9OzhC6MdW9wsG5F8boyZmXJ3G9Q";
+const DBURL="https://roster-dashboard-b536d-default-rtdb.asia-southeast1.firebasedatabase.app/";
+let TOKEN='';
+let TOKP=null;
+function getToken(force){ if(!TOKP) TOKP=_getToken(force).finally(()=>{ setTimeout(()=>{TOKP=null;},0); }); return TOKP; }
+async function _getToken(force){
+  if(!force){ try{ const c=JSON.parse(localStorage.getItem('dk-anon')||'null'); if(c && c.exp>Date.now()+60000){ TOKEN=c.t; return TOKEN; } }catch(e){} }
+  const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='+API_KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({returnSecureToken:true})});
+  if(!r.ok) throw new Error('auth '+r.status); const j=await r.json(); TOKEN=j.idToken;
+  try{ localStorage.setItem('dk-anon', JSON.stringify({t:TOKEN, exp:Date.now()+(Number(j.expiresIn)||3600)*1000})); }catch(e){}
+  return TOKEN;
+}
+async function rest(path, opt, retry){
+  const u=DBURL+encodeURI(path)+'.json'+(TOKEN?'?auth='+encodeURIComponent(TOKEN):'');
+  const r=await fetch(u, opt||{});
+  if((r.status===401||r.status===403) && !retry){ await getToken(!!TOKEN); return rest(path,opt,true); }
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  return r.status===204?null:r.json();
+}
+const set=(path,v)=>rest(path, v===null||v===undefined ? {method:'DELETE'} : {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(v)});
 
 const CINEMAS={'quang-trung':'Galaxy Quang Trung','trung-chanh':'Galaxy Trung Chánh','nguyen-van-qua':'Galaxy Nguyễn Văn Quá','truong-chinh':'Galaxy Trường Chinh','ba-ria':'Galaxy Bà Rịa','phan-huy-ich':'Galaxy Phan Huy Ích'};
 const WD=['Chủ nhật','Thứ 2','Thứ 3','Thứ 4','Thứ 5','Thứ 6','Thứ 7'];
@@ -169,7 +196,7 @@ const show=(id,on)=>$(id).classList.toggle('hide',!on);
 const msg=(id,t,ok)=>{ const m=$(id); m.textContent=t; m.className='msg '+(t?(ok?'ok':'bad'):''); };
 
 const slug=new URLSearchParams(location.search).get('r')||'';
-let db=null, BASE='', CFG={...DEF_CFG}, STAFF={}, me=null, admin=false, LOCKED={}, FORCE={};
+let BASE='', CFG={...DEF_CFG}, STAFF={}, me=null, admin=false, LOCKED={}, FORCE={};
 
 // ---- thời gian theo giờ Việt Nam (UTC+7) ----
 const OFF=7*3600e3;
@@ -194,28 +221,41 @@ function windowInfo(){ const now=vnNow(); const t=vnParts(now); const today=isoO
 }
 const keyOf=raw=>{ const s=String(raw||'').trim(); if(!s) return ''; if(!/^\d+$/.test(s)) return s.toUpperCase().replace(/[.#$\[\]\/]/g,''); const l4=s.length>4?s.slice(-4):s; return l4.padStart(4,'0'); };
 async function sha(s){ const b=await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
-const P=p=>ref(db, BASE+p);
-const val=async p=>{ const s=await get(P(p)); return s.val(); };
+const P=p=>BASE+p;
+const val=p=>rest(BASE+p);
 
+function renderNotice(txt){
+  const box=$('noticeText'); const lines=String(txt||'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  if(!lines.length){ box.className='notice'; box.textContent='Chưa có thông báo.'; return; }
+  const items=[]; lines.forEach(l=>{ const m=l.match(/^(\d+)\s*[.)\-:]\s*(.*)$/) || l.match(/^[-•*+]\s+(.*)$/);
+    if(m){ items.push({n:m.length>2?m[1]:'', p:[m.length>2?m[2]:m[1]]}); } else if(items.length){ items[items.length-1].p.push(l); } else items.push({n:'',p:[l]}); });
+  const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  box.className='notice nlist';
+  box.innerHTML=items.map((it,i)=>'<div class="ni">'+(it.n?'<span class="nn">'+esc(it.n)+'</span>':'<span class="nd"></span>')+'<div class="nt">'+it.p.map(esc).join('<br>')+'</div></div>').join('');
+}
 function renderHeader(){
   show('noticeBox', true);
-  $('noticeText').textContent = CFG.notice || 'Chưa có thông báo.';
+  renderNotice(CFG.notice);
   const w=windowInfo();
   if(!w.inWin){ const fw=upcomingWeeks().find(wk=>FORCE[wk] && !LOCKED[wk] && vnNow()<deadlineOf(wk)); if(fw){ $('windowText').innerHTML='<span class="pill open">Đang mở đăng ký</span> &nbsp;Tuần '+dmy(fw).slice(0,5)+' khoá lúc '+fmtMoment(deadlineOf(fw)); return; } }
   $('windowText').innerHTML = w.inWin ? '<span class="pill open">Đang mở đăng ký</span> &nbsp;Khoá lúc '+fmtMoment(w.close)
     : '<span class="pill lock">Ngoài giờ đăng ký</span> &nbsp;'+(w.nextOpen?'Mở lại '+fmtMoment(w.nextOpen):'');
 }
 
+let READY=null;
+const RK='dk-remember-'+slug;
+function loadRemember(){ try{ const r=JSON.parse(localStorage.getItem(RK)||'null'); if(r&&r.c){ $('inCode').value=r.c; $('inPwd').value=r.p||''; $('chkRemember').checked=true; } else $('chkRemember').checked=false; }catch(e){} }
+function saveRemember(c,p){ try{ if($('chkRemember').checked) localStorage.setItem(RK,JSON.stringify({c,p})); else localStorage.removeItem(RK); }catch(e){} }
 async function boot(){
   if(!CINEMAS[slug]){ $('cinemaName').textContent='Link không hợp lệ. Vui lòng dùng đúng link quản lý gửi.'; return; }
-  $('cinemaName').textContent=CINEMAS[slug];
-  try{
-    const app=initializeApp({ apiKey:"AIzaSyAJOwkd9OzhC6MdW9wsG5F8boyZmXJ3G9Q", authDomain:"roster-dashboard-b536d.firebaseapp.com", databaseURL:"https://roster-dashboard-b536d-default-rtdb.asia-southeast1.firebasedatabase.app", projectId:"roster-dashboard-b536d" });
-    await signInAnonymously(getAuth(app)); db=getDatabase(app); BASE='cinemas/'+slug+'/dangky/';
-    CFG={...DEF_CFG, ...((await val('cfg'))||{})}; FORCE=(await val('forceOpen'))||{};
-  }catch(e){ $('cinemaName').textContent=CINEMAS[slug]+' – không kết nối được máy chủ, thử lại sau.'; return; }
-  show('vLogin',true);
+  $('cinemaName').textContent=CINEMAS[slug]; BASE='cinemas/'+slug+'/dangky/';
+  loadRemember();
+  show('vLogin',true);   // hiện form ngay, dữ liệu tải song song
+  READY=(async()=>{ try{ TOKEN=(JSON.parse(localStorage.getItem('dk-anon')||'null')||{}).t||''; }catch(e){}
+    const [cfg,force]=await Promise.all([val('cfg'), val('forceOpen')]); CFG={...DEF_CFG, ...(cfg||{})}; FORCE=force||{}; })();
+  READY.catch(()=>{ msg('loginMsg','Chưa kết nối được máy chủ. Kiểm tra mạng rồi tải lại trang.'); });
 }
+async function ensureReady(){ try{ await READY; return true; }catch(e){ try{ READY=(async()=>{ const [cfg,force]=await Promise.all([val('cfg'), val('forceOpen')]); CFG={...DEF_CFG, ...(cfg||{})}; FORCE=force||{}; })(); await READY; return true; }catch(e2){ msg('loginMsg','Chưa kết nối được máy chủ. Kiểm tra mạng rồi thử lại.'); return false; } } }
 
 // ---- đăng nhập nhân viên ----
 async function doLogin(){
@@ -224,9 +264,10 @@ async function doLogin(){
   if(!raw || !pwd){ msg('loginMsg','Nhập MSNV và mật khẩu.'); return; }
   $('btnLogin').disabled=true;
   try{
+    if(!(await ensureReady())) return;
     const acct=raw.toUpperCase(); const ah=(await val('cfg/ah'))||{};
     if(ah[acct]){ if(await sha(slug+'|admin|'+acct+'|'+pwd)!==ah[acct]){ msg('loginMsg','Sai mật khẩu.'); return; }
-      $('inPwd').value=''; await openAdmin(acct); return; }
+      saveRemember(raw,pwd); $('inPwd').value=''; await openAdmin(acct); return; }
     const k=keyOf(raw);
     const st=await val('staff/'+k);
     if(!st){ msg('loginMsg','MSNV không có trong danh sách của rạp. Liên hệ quản lý.'); return; }
@@ -236,7 +277,7 @@ async function doLogin(){
     if(h!==st.h){ const f=fails+1; await set(P('fails/'+k), f); msg('loginMsg', f>=3?'Sai mật khẩu 3 lần – tài khoản đã bị khoá. Liên hệ quản lý rạp.':'Sai mật khẩu. Còn '+(3-f)+' lần thử.'); return; }
     if(fails) await set(P('fails/'+k), null);
     me={k, name:st.n, hasDob:!!st.d};
-    $('inPwd').value='';
+    saveRemember(raw,pwd); $('inPwd').value='';
     await openStaff();
   }catch(e){ msg('loginMsg','Lỗi kết nối, thử lại.'); }
   finally{ $('btnLogin').disabled=false; }
@@ -257,6 +298,7 @@ async function saveDob(){
     await set(P('dob/'+me.k), v);
     await set(P('staff/'+me.k+'/h'), await sha(slug+'|'+me.k+'|'+pwd));
     await set(P('staff/'+me.k+'/d'), 1);
+    try{ const r=JSON.parse(localStorage.getItem(RK)||'null'); if(r && keyOf(r.c)===me.k) localStorage.setItem(RK,JSON.stringify({c:r.c,p:pwd})); }catch(e){}
     me.hasDob=true; msg('dobMsg','Đã lưu. Mật khẩu mới của bạn là '+pwd+'.', true);
   }catch(e){ msg('dobMsg','Lưu không được, thử lại.'); }
 }
@@ -454,7 +496,7 @@ async function adminSave(){
 $('btnLogin').onclick=doLogin;
 $('inPwd').addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
 $('btnDob').onclick=saveDob;
-$('btnLogout').onclick=()=>{ me=null; admin=false; document.body.classList.remove('wide'); ['vStaff','vAdmin','btnLogout','noticeBox','bdAgain'].forEach(x=>show(x,false)); show('vLogin',true); $('inCode').value=''; $('inPwd').value=''; ['tabOv','pvWeeks','weeks'].forEach(x=>$(x).innerHTML=''); };
+$('btnLogout').onclick=()=>{ me=null; admin=false; document.body.classList.remove('wide'); ['vStaff','vAdmin','btnLogout','noticeBox','bdAgain'].forEach(x=>show(x,false)); show('vLogin',true); $('inCode').value=''; $('inPwd').value=''; loadRemember(); ['tabOv','pvWeeks','weeks'].forEach(x=>$(x).innerHTML=''); };
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 $('btnAdminSave').onclick=adminSave;
 boot();
