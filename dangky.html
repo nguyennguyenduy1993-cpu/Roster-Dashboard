@@ -55,6 +55,30 @@
   .c-off{ background:#eceef2; color:#5b6270; font-weight:700; text-align:center; }
   .c-all{ background:var(--ok-soft); color:var(--ok); font-weight:700; text-align:center; }
   .c-rng{ background:var(--brand-soft); color:var(--brand); font-weight:700; text-align:center; }
+  .dg{ border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .dc{ display:flex; gap:10px; align-items:flex-start; padding:8px; border-top:1px solid var(--line); }
+  .dc:first-child{ border-top:0; }
+  .dc .dh{ width:84px; flex:none; font-weight:700; font-size:12.5px; padding-top:7px; }
+  .dc .dh span{ display:block; font-weight:500; color:var(--mute); font-size:11.5px; }
+  .dc .db{ flex:1; min-width:0; }
+  .dc.we .dh{ color:var(--brand); }
+  @media (min-width:760px){
+    body.wide .wrap{ max-width:1180px; }
+    .dg{ display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); }
+    .dc{ display:block; padding:0; border-top:0; border-left:1px solid var(--line); }
+    .dc:first-child{ border-left:0; }
+    .dc .dh{ width:auto; padding:8px 6px; text-align:center; background:#f6f7fa; border-bottom:1px solid var(--line); }
+    .dc .db{ padding:8px; }
+    .dc .seg{ flex-direction:column; }
+    .dc .seg button{ padding:9px 4px; }
+    .dc .seg button+button{ border-left:0; border-top:1px solid var(--line); }
+    .dc .times{ flex-direction:column; align-items:stretch; gap:4px; }
+    .dc .times span{ text-align:center; line-height:1; color:var(--mute); }
+    button.sub{ width:auto !important; min-width:240px; float:right; }
+    .subwrap::after{ content:""; display:block; clear:both; }
+  }
+  body.wide table.ov{ min-width:0; width:100%; font-size:13px; }
+  body.wide table.ov td, body.wide table.ov th{ padding:8px 10px; }
   .linkbtn{ background:none; border:0; color:var(--mute); font-size:12px; text-decoration:underline; padding:6px; }
 </style>
 </head>
@@ -211,6 +235,7 @@ async function doLogin(){
   finally{ $('btnLogin').disabled=false; }
 }
 async function openStaff(){
+  document.body.classList.add('wide');
   show('vLogin',false); show('vStaff',true); show('btnLogout',true); renderHeader();
   $('staffName').textContent=me.name+' · MSNV '+me.k;
   show('dobCard', !me.hasDob);
@@ -237,26 +262,26 @@ async function renderWeeks(box, ctx, preview){
     const dl=deadlineOf(wk);
     if(!preview && now>=dl && !LOCKED[wk]){ try{ await set(P('lockedWeeks/'+wk), now); LOCKED[wk]=now; }catch(e){} }
     const locked=!!LOCKED[wk] || now>=dl;
-    const editable=!locked && w.inWin;
+    const editable=preview ? true : (!locked && w.inWin);
     const reg=preview?null:((await val('reg/'+wk+'/'+ctx.k))||null);
     const days=[...Array(7)].map((_,i)=>addDaysIso(wk,i));
     const state={}; days.forEach(d=>{ const r=reg && reg.days && reg.days[d]; state[d]=r?{...r}:{t:'',s:'08:00',e:'17:00'}; });
     const card=document.createElement('div'); card.className='card';
-    const status = locked ? '<span class="pill lock">Đã khoá</span>' : (editable ? '<span class="pill open">Đang mở</span>' : '<span class="pill lock">Chưa đến giờ mở</span>');
+    const status = '<span style="white-space:nowrap;">'+(preview?'<span class="pill open" style="margin-right:6px;">Xem thử</span>':'')+(locked ? '<span class="pill lock">Đã khoá</span>' : ((!locked && w.inWin) ? '<span class="pill open">Đang mở</span>' : '<span class="pill lock">Chưa đến giờ mở</span>'))+'</span>';
     card.innerHTML='<div class="top"><h2>Tuần '+dmy(days[0])+' – '+dmy(days[6])+'</h2>'+status+'</div>'
       +'<div class="mute" style="margin:-4px 0 10px;">Hạn chót: '+fmtMoment(dl)+(reg&&reg.at?' · Đã gửi lúc '+fmtMoment(reg.at):' · Chưa gửi')+'</div>'
-      +'<table><thead><tr><th>Ngày</th><th>Đăng ký</th></tr></thead><tbody></tbody></table>'
+      +'<div class="dg"></div>'
       +'<label class="f">Ghi chú</label><textarea '+(editable?'':'disabled')+' placeholder="VD: thứ 7 có thể ở lại thêm nếu cần">'+(reg&&reg.note?String(reg.note).replace(/</g,'&lt;'):'')+'</textarea>'
-      +'<div style="margin-top:12px;"><button class="pri" style="width:100%;" '+(editable?'':'disabled')+'>'+(reg?'Cập nhật đăng ký':'Gửi đăng ký')+'</button></div><div class="msg"></div>';
-    const tb=card.querySelector('tbody');
+      +'<div class="subwrap" style="margin-top:12px;"><button class="pri sub" style="width:100%;" '+(editable?'':'disabled')+'>'+(reg?'Cập nhật đăng ký':'Gửi đăng ký')+'</button></div><div class="msg"></div>';
+    const tb=card.querySelector('.dg');
     days.forEach(d=>{
-      const tr=document.createElement('tr');
+      const tr=document.createElement('div'); tr.className='dc'+([0,6].includes(wdOf(d))?' we':'');
       const st=state[d];
       const opt=(sel)=>TIMES.map(t=>'<option'+(t===sel?' selected':'')+'>'+t+'</option>').join('');
       const draw=()=>{
-        tr.innerHTML='<td class="day">'+WD[wdOf(d)]+'<span>'+dmy(d).slice(0,5)+'</span></td><td>'
+        tr.innerHTML='<div class="dh">'+WD[wdOf(d)]+'<span>'+dmy(d).slice(0,5)+'</span></div><div class="db">'
           +'<div class="seg"><button data-t="off" class="off'+(st.t==='off'?' on':'')+'">Off</button><button data-t="all" class="all'+(st.t==='all'?' on':'')+'">Cả ngày</button><button data-t="rng" class="rng'+(st.t==='rng'?' on':'')+'">Khung giờ</button></div>'
-          +(st.t==='rng'?'<div class="times"><select data-k="s">'+opt(st.s)+'</select><span>→</span><select data-k="e">'+opt(st.e)+'</select></div>':'')+'</td>';
+          +(st.t==='rng'?'<div class="times"><select data-k="s">'+opt(st.s)+'</select><span>→</span><select data-k="e">'+opt(st.e)+'</select></div>':'')+'</div>';
         tr.querySelectorAll('.seg button').forEach(b=>{ b.disabled=!editable; b.onclick=()=>{ st.t=b.dataset.t; draw(); }; });
         tr.querySelectorAll('select').forEach(s=>{ s.disabled=!editable; s.onchange=()=>{ st[s.dataset.k]=s.value; }; });
       };
@@ -306,7 +331,7 @@ async function renderOverview(){
 function setTab(t){ ['Ov','Cfg','Pv'].forEach(x=>show('tab'+x, x===t)); document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===t));
   if(t==='Ov') renderOverview(); if(t==='Cfg') fillAdmin(); if(t==='Pv') renderWeeks($('pvWeeks'), {k:'0000', name:'Nhân viên mẫu'}, true); }
 async function openAdmin(acct){
-  admin=true; show('vLogin',false); show('vAdmin',true); show('btnLogout',true);
+  admin=true; document.body.classList.add('wide'); show('vLogin',false); show('vAdmin',true); show('btnLogout',true);
   $('adminName').textContent='Tài khoản '+acct+' · '+CINEMAS[slug];
   renderHeader(); setTab('Ov');
 }
@@ -319,7 +344,7 @@ async function adminSave(){
 $('btnLogin').onclick=doLogin;
 $('inPwd').addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
 $('btnDob').onclick=saveDob;
-$('btnLogout').onclick=()=>{ me=null; admin=false; ['vStaff','vAdmin','btnLogout','noticeBox'].forEach(x=>show(x,false)); show('vLogin',true); $('inCode').value=''; $('inPwd').value=''; ['tabOv','pvWeeks','weeks'].forEach(x=>$(x).innerHTML=''); };
+$('btnLogout').onclick=()=>{ me=null; admin=false; document.body.classList.remove('wide'); ['vStaff','vAdmin','btnLogout','noticeBox'].forEach(x=>show(x,false)); show('vLogin',true); $('inCode').value=''; $('inPwd').value=''; ['tabOv','pvWeeks','weeks'].forEach(x=>$(x).innerHTML=''); };
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 $('btnAdminSave').onclick=adminSave;
 boot();
