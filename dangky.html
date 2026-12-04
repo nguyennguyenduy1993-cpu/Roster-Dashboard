@@ -64,16 +64,17 @@
   table.sch .stk{ position:sticky; left:0; z-index:2; text-align:left; max-width:150px; overflow:hidden; text-overflow:ellipsis; box-shadow:1px 0 0 #c4c4c4; }
   table.sch thead .stk{ z-index:4; }
   @media (max-width:600px){ table.sch .stk.ph{ position:static; box-shadow:none; } table.sch .stk.nm{ left:0 !important; min-width:112px !important; max-width:112px; }
-    table.bc{ font-size:11.5px; } table.bc .vt{ display:none; } table.bc th, table.bc td{ padding:6px 2px; } table.bc th:first-child, table.bc td:first-child{ padding-left:0; } table.bc th:last-child, table.bc td:last-child{ padding-right:0; } .sum3 b{ font-size:15px; } .sum3 div{ padding:8px; } }
+    table.bc{ font-size:11px; table-layout:fixed; } table.bc .vt{ display:none; } table.bc th, table.bc td{ padding:7px 1px; overflow:hidden; } table.bc .c-d{ width:24%; } table.bc .c-ca{ width:22%; } table.bc .c-h{ width:14%; } table.bc .c-o{ width:13%; } table.bc .c-t{ width:27%; } table.bc .ca{ white-space:normal; line-height:1.25; } table.bc th:first-child, table.bc td:first-child{ padding-left:6px; } table.bc th:last-child, table.bc td:last-child{ padding-right:6px; } .sum3 b{ font-size:15px; } .sum3 div{ padding:8px; } }
   .schwrap.split{ display:flex; align-items:flex-start; } .schwrap.split .sl{ flex:none; border-right:2px solid #9aa3b2; background:#fff; } .schwrap.split .sr{ flex:1; min-width:0; overflow-x:auto; overflow-y:hidden; }
   .schwrap.split table.sch td, .schwrap.split table.sch th{ box-sizing:border-box; }
   table.sch td.grp{ background:#f2f2f2; font-weight:700; text-align:left; }
   table.sch tr.me td{ background:#fff4c2; } table.sch tr.me td.stk{ background:#ffeaa0; font-weight:700; }
+  table.bc .le{ font-size:9.5px; font-weight:700; color:var(--bad); line-height:1.1; margin-top:2px; }
   .mgrid{ display:grid; grid-template-columns:repeat(6,1fr); gap:6px; margin-top:10px; } .mgrid button{ padding:8px 0; font-size:13px; position:relative; } .mgrid button.on{ background:var(--brand); border-color:var(--brand); color:#fff; } .mgrid button:disabled{ opacity:.4; } .mgrid button i{ position:absolute; top:4px; right:5px; width:6px; height:6px; border-radius:50%; background:var(--bad); }
   @media (min-width:760px){ .mgrid{ grid-template-columns:repeat(12,1fr); } }
   .sum3{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px; }
   .sum3 div{ background:#f6f7fa; border:1px solid var(--line); border-radius:10px; padding:10px; } .sum3 b{ display:block; font-size:17px; margin-top:2px; }
-  table.bc{ width:100%; border-collapse:collapse; font-size:13px; } table.bc th, table.bc td{ border-bottom:1px solid var(--line); padding:7px 6px; text-align:right; white-space:nowrap; } table.bc th{ background:#f6f7fa; font-size:12px; } table.bc td:first-child, table.bc th:first-child{ text-align:left; } table.bc tfoot td{ font-weight:800; border-top:2px solid var(--ink); }
+  table.bc{ width:100%; border-collapse:collapse; font-size:13px; } table.bc{ border:1px solid var(--line); border-radius:8px; overflow:hidden; } table.bc th, table.bc td{ border-bottom:1px solid var(--line); padding:8px 6px; text-align:center; vertical-align:middle; white-space:nowrap; font-variant-numeric:tabular-nums; } table.bc th{ background:#f6f7fa; font-size:12px; font-weight:700; } table.bc td:first-child, table.bc th:first-child{ text-align:left; padding-left:10px; } table.bc td:last-child{ font-weight:600; } table.bc tbody tr:nth-child(even) td{ background:#fafbfc; } table.bc tfoot td{ font-weight:800; border-top:2px solid var(--ink); }
   .attn{ background:#fdf0ef; border:1px solid #f1c6c2; border-radius:10px; padding:4px 14px; font-size:13.5px; }
   .attn.nlist .ni{ border-top-color:#efcdc9; }
   .attn.nlist .nn{ background:#c0392b; } .attn.nlist .nd{ background:#c0392b; }
@@ -450,9 +451,9 @@ async function loadBc(){
   const v=BC[BC_YM], from=payShift(BC_YM,-1)+'-26', to=BC_YM+'-25';
   let body='<div class="mute" style="font-size:12.5px;margin:12px 0 10px;">Kỳ T'+Number(BC_YM.slice(5))+'/'+BC_YM.slice(0,4)+': '+dmyIso(from)+' – '+dmyIso(to)+(BC_YM===cur?' · kỳ hiện tại':'')+'</div>';
   if(!v || !v.r || !v.r.length) body+='<div class="mute">Chưa có ca làm nào trong kỳ này.</div>';
-  else body+='<div class="sum3"><div><span class="mute">Giờ công</span><b>'+hm(v.h)+'</b></div><div><span class="mute">Giờ OT (sau 22:00)</span><b>'+hm(v.o)+'</b></div><div><span class="mute">Lương tạm tính</span><b>'+vnd(v.p)+'</b></div></div>'
-    +'<div style="overflow-x:auto;"><table class="bc"><thead><tr><th>Ngày</th><th>Ca</th><th class="vt">VT</th><th>Giờ</th><th>OT</th><th>Tiền (đ)</th></tr></thead><tbody>'
-    +v.r.map(x=>'<tr><td>'+['CN','T2','T3','T4','T5','T6','T7'][new Date(x[0]+'T00:00:00Z').getUTCDay()]+' '+dmyIso(x[0]).slice(0,5)+(x[7]?' <span class="pill f-bb" title="Ngày lễ x4">Lễ x4</span>':'')+'</td><td>'+escH(x[1])+'–'+escH(x[2])+'</td><td class="vt">'+escH(x[3])+'</td><td>'+hm(x[4])+'</td><td>'+(x[5]?hm(x[5]):'—')+'</td><td>'+Math.round(x[6]||0).toLocaleString('vi-VN')+'</td></tr>').join('')
+  else body+='<div class="sum3"><div><span class="mute">Giờ công</span><b>'+hm(v.h)+'</b></div><div><span class="mute">Giờ OT</span><b>'+hm(v.o)+'</b></div><div><span class="mute">Lương tạm tính</span><b>'+vnd(v.p)+'</b></div></div>'
+    +'<div style="overflow-x:auto;"><table class="bc"><thead><tr><th class="c-d">Ngày</th><th class="c-ca">Ca</th><th class="vt">VT</th><th class="c-h">Giờ</th><th class="c-o">OT</th><th class="c-t">Tiền (đ)</th></tr></thead><tbody>'
+    +v.r.map(x=>'<tr><td>'+['CN','T2','T3','T4','T5','T6','T7'][new Date(x[0]+'T00:00:00Z').getUTCDay()]+' '+dmyIso(x[0]).slice(0,5)+(x[7]?'<div class="le">Lễ x4</div>':'')+'</td><td class="ca">'+escH(x[1])+'–<wbr>'+escH(x[2])+'</td><td class="vt">'+escH(x[3])+'</td><td>'+hm(x[4])+'</td><td>'+(x[5]?hm(x[5]):'—')+'</td><td>'+Math.round(x[6]||0).toLocaleString('vi-VN')+'</td></tr>').join('')
     +'</tbody><tfoot><tr><td colspan="2">Tổng '+v.r.length+' ca</td><td class="vt"></td><td>'+hm(v.h)+'</td><td>'+(v.o?hm(v.o):'—')+'</td><td>'+Math.round(v.p||0).toLocaleString('vi-VN')+'</td></tr></tfoot></table></div>'
     +'<div class="mute" style="font-size:12px;margin-top:8px;">Lương tạm tính theo ca trên bảng công: giờ thường × đơn giá, giờ sau 22:00 +30%, ngày lễ x4. Chưa gồm phụ cấp và các khoản khấu trừ.'+(v.op?' Trong đó tiền phụ trội OT: '+vnd(v.op)+'.':'')+'</div>';
   $('schMe').innerHTML='<div class="card">'+head+body+'</div>'; bind();
