@@ -148,6 +148,7 @@
 
   <!-- Nhân viên -->
   <div id="vStaff" class="hide">
+    <div id="demoBar" class="card hide" style="background:var(--brand-soft);border-color:#c9daf5;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;"><div><b>Đang xem thử màn hình nhân viên.</b> Bấm thử mọi chức năng được, không có gì được lưu hay gửi đi.</div><button class="pri" id="btnDemoExit">Thoát xem thử</button></div>
     <div class="card">
       <div class="mute">Xin chào</div>
       <div style="font-weight:800;font-size:16px;" id="staffName"></div>
@@ -179,7 +180,7 @@
       <div class="mute">Quản lý</div>
       <div style="font-weight:800;font-size:16px;" id="adminName"></div>
       <div class="tabs" style="margin-top:12px;">
-        <button data-tab="Ov" class="on">Lịch đăng ký</button><button data-tab="Cfg">Cài đặt &amp; thông báo</button><button data-tab="Vp">Vi phạm</button><button data-tab="Pv">Xem thử màn hình nhân viên</button>
+        <button data-tab="Ov" class="on">Lịch đăng ký</button><button data-tab="Cfg">Cài đặt &amp; thông báo</button><button data-tab="Sc" id="tabBtnSc" class="hide">Lịch làm các rạp</button><button data-tab="Vp">Vi phạm</button><button data-tab="Pv">Xem thử màn hình nhân viên</button>
       </div>
     </div>
     <div id="tabOv"></div>
@@ -196,6 +197,10 @@
       <textarea id="attnIn" style="min-height:120px;" placeholder="Mỗi ý một dòng, đánh số 1. 2. 3. …"></textarea>
       <div style="margin-top:12px;"><button class="pri" id="btnAdminSave">Lưu cài đặt</button></div>
       <div class="msg" id="adminMsg"></div>
+    </div>
+    <div id="tabSc" class="hide">
+      <div class="card" style="padding:12px 16px;"><div class="row" style="align-items:center;gap:10px;flex-wrap:wrap;"><b>Chọn rạp</b><select id="scCin" style="width:auto;min-width:220px;"></select></div></div>
+      <div id="scBox"></div>
     </div>
     <div id="tabVp" class="hide">
       <div class="card">
@@ -243,7 +248,8 @@ async function rest(path, opt, retry){
   if(!r.ok) throw new Error('HTTP '+r.status);
   return r.status===204?null:r.json();
 }
-const set=(path,v)=>rest(path, v===null||v===undefined ? {method:'DELETE'} : {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(v)});
+let DEMO=false;
+const set=(path,v)=>DEMO ? Promise.resolve(null) : rest(path, v===null||v===undefined ? {method:'DELETE'} : {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(v)});
 
 const CINEMAS={'quang-trung':'Galaxy Quang Trung','trung-chanh':'Galaxy Trung Chánh','nguyen-van-qua':'Galaxy Nguyễn Văn Quá','truong-chinh':'Galaxy Trường Chinh','ba-ria':'Galaxy Bà Rịa','phan-huy-ich':'Galaxy Phan Huy Ích'};
 const WD=['Chủ nhật','Thứ 2','Thứ 3','Thứ 4','Thứ 5','Thứ 6','Thứ 7'];
@@ -367,6 +373,7 @@ async function saveDob(){
     await set(P('staff/'+me.k+'/h'), await sha(slug+'|'+me.k+'|'+pwd));
     await set(P('staff/'+me.k+'/d'), 1);
     try{ const r=JSON.parse(localStorage.getItem(RK)||'null'); if(r && keyOf(r.c)===me.k) localStorage.setItem(RK,JSON.stringify({c:r.c,p:pwd})); }catch(e){}
+    if(DEMO){ msg('dobMsg','Xem thử: nhân viên bấm Lưu sẽ đổi mật khẩu thành '+pwd+'. Không có gì được lưu.', true); return; }
     me.hasDob=true; msg('dobMsg','Đã lưu. Mật khẩu mới của bạn là '+pwd+'.', true);
   }catch(e){ msg('dobMsg','Lưu không được, thử lại.'); }
 }
@@ -387,9 +394,9 @@ async function loadSched(){
   try{ SCHED=(await val('sched'))||{}; }catch(e){ $('schAll').innerHTML='<div class="card"><div class="msg bad" style="display:block;">Không tải được lịch, thử lại.</div></div>'; return; }
   renderSched();
 }
-function renderSched(){
-  const td=todayIso(); const L=Object.entries(SCHED||{}).map(([id,s])=>({id,...s})).filter(s=>s.t>=td && s.d).sort((a,b)=>a.f<b.f?-1:1);
-  const box=$('schAll');
+function renderSched(box, data){
+  box=box||$('schAll'); data=data||SCHED;
+  const td=todayIso(); const L=Object.entries(data||{}).map(([id,s])=>({id,...s})).filter(s=>s.t>=td && s.d).sort((a,b)=>a.f<b.f?-1:1);
   if(!L.length){ box.innerHTML='<div class="card"><div class="mute">Quản lý chưa đẩy lịch làm cho thời gian tới.</div></div>'; return; }
   if(!L.some(s=>s.id===SCH_TAB)) SCH_TAB=(L.find(s=>s.f<=td && s.t>=td)||L[0]).id;
   const s=L.find(x=>x.id===SCH_TAB);
@@ -415,10 +422,11 @@ function renderSched(){
   h+='</tbody></table>';
   box.innerHTML='<div class="card">'+tabs+'<div class="sec-h" style="margin-top:4px;"><h2>Roster '+dmyIso(s.f)+' – '+dmyIso(s.t)+'</h2><span class="mute" style="font-size:12px;">Cập nhật '+fmtTs(s.at)+'</span></div>'
     +(s.note?'<div class="notice" style="margin-bottom:10px;">'+escH(s.note)+'</div>':'')+'<div class="schwrap">'+h+'</div><div class="mute" style="font-size:12px;margin-top:6px;">Kéo ngang để xem các ngày. Dòng tô xanh là của bạn.</div></div>';
-  box.querySelectorAll('[data-sid]').forEach(b=>b.onclick=()=>{ SCH_TAB=b.dataset.sid; renderSched(); });
+  box.querySelectorAll('[data-sid]').forEach(b=>b.onclick=()=>{ SCH_TAB=b.dataset.sid; renderSched(box, data); });
 }
 async function loadBc(){
   const cur=payPeriod(todayIso()); if(!BC_YM) BC_YM=cur;
+  if(DEMO && !(BC_YM in BC)) BC[BC_YM]=demoBc(BC_YM);
   if(!(BC_YM in BC)){ $('schMe').innerHTML='<div class="card"><div class="mute">Đang tải bảng công…</div></div>'; try{ BC[BC_YM]=(await val('bc/'+BC_YM+'/'+me.k))||null; }catch(e){ $('schMe').innerHTML='<div class="card"><div class="msg bad" style="display:block;">Không tải được bảng công, thử lại.</div></div>'; return; } }
   const v=BC[BC_YM], prev=payShift(cur,-1), from=payShift(BC_YM,-1)+'-26', to=BC_YM+'-25';
   const sw='<div class="tabs" style="margin-bottom:12px;">'+[prev,cur].map(ym=>'<button data-ym="'+ym+'" class="'+(ym===BC_YM?'on':'')+'">Kỳ T'+Number(ym.slice(5))+'/'+ym.slice(0,4)+(ym===cur?' · hiện tại':'')+'</button>').join('')+'</div>';
@@ -433,6 +441,35 @@ async function loadBc(){
   $('schMe').querySelectorAll('[data-ym]').forEach(b=>b.onclick=()=>{ BC_YM=b.dataset.ym; loadBc(); });
 }
 
+
+// ---- xem thử màn hình nhân viên (không ghi dữ liệu) ----
+function demoVp(){ const t=todayIso(); return {
+  d1:{d:addDaysIso(t,-2), f:'Nhắc nhở', c:'Đi trễ 15 phút ca 17:00 không báo trước. (nội dung mẫu)', at:vnNow()-86400e3, by:ADMIN_ACCT},
+  d2:{d:addDaysIso(t,-9), f:'Biên bản', c:'Không mặc đồng phục đúng quy định khi vào ca. (nội dung mẫu)', at:vnNow()-8*86400e3, by:ADMIN_ACCT, cf:vnNow()-7*86400e3, cm:'Em đã rút kinh nghiệm.'} }; }
+function demoBc(ym){ const f=payShift(ym,-1)+'-26'; const r=[]; let H=0,O=0,P=0,OP=0; const S=[['08:30','14:30','US',360,0,138000],['17:00','23:00','CO',360,60,144900],['18:00','01:00','CO',420,180,174300],['09:00','17:00','BR',480,0,200000]];
+  for(let i=0;i<8;i++){ const s=S[i%4]; const iso=addDaysIso(f, i*3+1); r.push([iso,s[0],s[1],s[2],s[3],s[4],s[5],0]); H+=s[3]; O+=s[4]; P+=s[5]; OP+=Math.round(s[4]/60*6900); }
+  return {n:'Nhân viên mẫu', r, h:H, o:O, p:P, op:OP}; }
+async function startDemo(){
+  DEMO=true; me={k:'0000', name:'Nhân viên mẫu', hasDob:false};
+  show('vAdmin',false); show('vStaff',true); show('demoBar',true);
+  $('staffName').textContent=me.name+' · MSNV '+me.k+' (mẫu)';
+  show('dobCard', true); BC={}; BC_YM=''; SCH_TAB='';
+  setStaffTab('Reg'); await renderWeeks($('weeks'), me, true); loadVpStaff();
+  show('bdAgain', true); $('btnBdAgain').onclick=()=>showBdCard('Nhân viên mẫu', todayIso().slice(8,10)+'/'+todayIso().slice(5,7));
+  window.scrollTo({top:0});
+}
+function exitDemo(){
+  DEMO=false; me=null; show('demoBar',false); show('vStaff',false); show('bdAgain',false); show('vAdmin',true);
+  ['weeks','stabVp','schAll','schMe'].forEach(x=>$(x).innerHTML=''); VP_ME={}; BC={}; setTab('Ov'); window.scrollTo({top:0});
+}
+// ---- DUYNH: xem lịch làm từng rạp ----
+async function loadScAdmin(){
+  const sel=$('scCin'); if(!sel.options.length){ sel.innerHTML=Object.entries(CINEMAS).map(([s,n])=>'<option value="'+s+'">'+n+'</option>').join(''); sel.value=slug; }
+  const box=$('scBox'); box.innerHTML='<div class="card"><div class="mute">Đang tải lịch…</div></div>'; SCH_TAB='';
+  try{ const data=(await rest('cinemas/'+sel.value+'/dangky/sched'))||{}; renderSched(box, data); }
+  catch(e){ box.innerHTML='<div class="card"><div class="msg bad" style="display:block;">Không tải được lịch, thử lại.</div></div>'; }
+}
+
 // ---- vi phạm ----
 let ADMIN_ACCT='', VP_ALL={}, VP_ME={}, VP_EDIT=null, VP_STAFF={};
 const VPF={'Biên bản':'f-bb','Nhắc nhở':'f-nn','Cam kết':'f-ck'};
@@ -440,7 +477,7 @@ const escH=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').re
 const dmyIso=iso=>iso?iso.slice(8,10)+'/'+iso.slice(5,7)+'/'+iso.slice(0,4):'';
 const fmtTs=ms=>{ if(!ms) return ''; const p=vnParts(ms); return String(p.d).padStart(2,'0')+'/'+String(p.m+1).padStart(2,'0')+'/'+p.y+' '+String(p.hh!=null?p.hh:new Date(ms+7*3600e3).getUTCHours()).padStart(2,'0')+':'+String(p.mi!=null?p.mi:new Date(ms+7*3600e3).getUTCMinutes()).padStart(2,'0'); };
 function setStaffTab(t){ show('stabReg', t==='Reg'); show('stabVp', t==='Vp'); show('stabSch', t==='Sch'); if(t==='Sch'){ BC={}; setSchSub('All'); loadSched(); } document.querySelectorAll('#staffTabs button').forEach(b=>b.classList.toggle('on', b.dataset.stab===t)); if(t==='Vp') renderVpStaff(); }
-async function loadVpStaff(){ try{ VP_ME=(await val('vp/'+me.k))||{}; }catch(e){ VP_ME={}; } renderVpStaff(); }
+async function loadVpStaff(){ if(DEMO){ VP_ME=demoVp(); renderVpStaff(); return; } try{ VP_ME=(await val('vp/'+me.k))||{}; }catch(e){ VP_ME={}; } renderVpStaff(); }
 function vpSorted(obj){ return Object.entries(obj||{}).map(([id,v])=>({id,...v})).sort((a,b)=>(b.d||'').localeCompare(a.d||'') || (b.at||0)-(a.at||0)); }
 function renderVpStaff(){
   const L=vpSorted(VP_ME); const pend=L.filter(v=>!v.cf).length;
@@ -678,10 +715,10 @@ async function renderOverview(){
     if(!confirm('Mở đăng ký ngay cho tuần '+dmy(wk)+'? Tuần này sẽ tự khoá theo hạn chót '+fmtMoment(deadlineOf(wk))+'.')) return;
     b.disabled=true; try{ await set(P('forceOpen/'+wk), Date.now()); FORCE[wk]=Date.now(); const keep=box._tab; await renderOverview(); box._tab=keep; renderHeader(); }catch(e){ b.disabled=false; alert('Mở không được, thử lại.'); } });
 }
-function setTab(t){ ['Ov','Cfg','Vp','Pv'].forEach(x=>show('tab'+x, x===t)); document.querySelectorAll('#vAdmin .tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===t));
-  if(t==='Ov') renderOverview(); if(t==='Cfg') fillAdmin(); if(t==='Vp') renderVpAdmin(); if(t==='Pv') renderWeeks($('pvWeeks'), {k:'0000', name:'Nhân viên mẫu'}, true); }
+function setTab(t){ if(t==='Pv'){ startDemo(); return; } ['Ov','Cfg','Sc','Vp','Pv'].forEach(x=>show('tab'+x, x===t)); document.querySelectorAll('#vAdmin .tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===t));
+  if(t==='Ov') renderOverview(); if(t==='Cfg') fillAdmin(); if(t==='Vp') renderVpAdmin(); if(t==='Sc') loadScAdmin(); if(t==='Pv') renderWeeks($('pvWeeks'), {k:'0000', name:'Nhân viên mẫu'}, true); }
 async function openAdmin(acct){
-  ADMIN_ACCT=acct; admin=true; document.body.classList.add('wide'); show('vLogin',false); show('vAdmin',true); show('btnLogout',true);
+  ADMIN_ACCT=acct; admin=true; show('tabBtnSc', acct==='DUYNH'); document.body.classList.add('wide'); show('vLogin',false); show('vAdmin',true); show('btnLogout',true);
   $('adminName').textContent='Tài khoản '+acct+' · '+CINEMAS[slug];
   renderHeader(); setTab('Ov');
 }
@@ -695,11 +732,11 @@ async function adminSave(){
 $('btnLogin').onclick=doLogin;
 $('inPwd').addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
 $('btnDob').onclick=saveDob;
-$('btnLogout').onclick=()=>{ me=null; admin=false; document.body.classList.remove('wide'); ['vStaff','vAdmin','btnLogout','noticeBox','bdAgain'].forEach(x=>show(x,false)); $('schAll').innerHTML=''; $('schMe').innerHTML=''; BC={}; SCHED=null; ADMIN_ACCT=''; VP_ALL={}; VP_ME={}; $('stabVp').innerHTML=''; $('vpList').innerHTML=''; vpResetForm(); show('vLogin',true); $('inCode').value=''; $('inPwd').value=''; loadRemember(); ['tabOv','pvWeeks','weeks'].forEach(x=>$(x).innerHTML=''); };
+$('btnLogout').onclick=()=>{ DEMO=false; show('demoBar',false); me=null; admin=false; document.body.classList.remove('wide'); ['vStaff','vAdmin','btnLogout','noticeBox','bdAgain'].forEach(x=>show(x,false)); $('schAll').innerHTML=''; $('schMe').innerHTML=''; BC={}; SCHED=null; ADMIN_ACCT=''; VP_ALL={}; VP_ME={}; $('stabVp').innerHTML=''; $('vpList').innerHTML=''; vpResetForm(); show('vLogin',true); $('inCode').value=''; $('inPwd').value=''; loadRemember(); ['tabOv','pvWeeks','weeks'].forEach(x=>$(x).innerHTML=''); };
 document.querySelectorAll('#vAdmin .tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 document.querySelectorAll('#staffTabs button').forEach(b=>b.onclick=()=>setStaffTab(b.dataset.stab));
 document.querySelectorAll('#schTabs button').forEach(b=>b.onclick=()=>setSchSub(b.dataset.sub));
-$('btnVpSend').onclick=vpSend; $('btnVpCancel').onclick=vpResetForm; $('vpFilter').onchange=()=>renderVpList();
+$('btnVpSend').onclick=vpSend; $('btnDemoExit').onclick=exitDemo; $('scCin').onchange=()=>loadScAdmin(); $('btnVpCancel').onclick=vpResetForm; $('vpFilter').onchange=()=>renderVpList();
 $('btnAdminSave').onclick=adminSave;
 boot();
 </script>
