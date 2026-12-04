@@ -56,6 +56,20 @@
   .hide{ display:none !important; }
   .foot{ text-align:center; margin-top:4px; }
   .tabs{ display:flex; gap:6px; flex-wrap:wrap; }
+  .schwrap{ overflow:auto; max-height:75vh; border:1px solid #c4c4c4; border-radius:8px; -webkit-overflow-scrolling:touch; }
+  table.sch{ border-collapse:separate; border-spacing:0; font-size:11px; line-height:14px; color:#000; }
+  table.sch th, table.sch td{ border-right:1px solid #c4c4c4; border-bottom:1px solid #c4c4c4; padding:2px 4px; text-align:center; white-space:nowrap; background:#fff; }
+  table.sch thead th{ position:sticky; z-index:3; font-weight:700; }
+  table.sch thead tr:nth-child(1) th{ top:0; height:18px; } table.sch thead tr:nth-child(2) th{ top:22px; }
+  table.sch .stk{ position:sticky; left:0; z-index:2; text-align:left; max-width:150px; overflow:hidden; text-overflow:ellipsis; box-shadow:1px 0 0 #c4c4c4; }
+  table.sch thead .stk{ z-index:4; }
+  @media (max-width:600px){ table.sch .stk.ph{ position:static; box-shadow:none; } table.sch .stk.nm{ left:0 !important; min-width:112px !important; max-width:112px; }
+    table.bc{ font-size:11.5px; } table.bc .vt{ display:none; } table.bc th, table.bc td{ padding:6px 2px; } table.bc th:first-child, table.bc td:first-child{ padding-left:0; } table.bc th:last-child, table.bc td:last-child{ padding-right:0; } .sum3 b{ font-size:15px; } .sum3 div{ padding:8px; } }
+  table.sch td.grp{ background:#f2f2f2; font-weight:700; text-align:left; }
+  table.sch tr.me td{ background:#eef4ff; } table.sch tr.me td.stk{ background:#dde8fb; }
+  .sum3{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px; }
+  .sum3 div{ background:#f6f7fa; border:1px solid var(--line); border-radius:10px; padding:10px; } .sum3 b{ display:block; font-size:17px; margin-top:2px; }
+  table.bc{ width:100%; border-collapse:collapse; font-size:13px; } table.bc th, table.bc td{ border-bottom:1px solid var(--line); padding:7px 6px; text-align:right; white-space:nowrap; } table.bc th{ background:#f6f7fa; font-size:12px; } table.bc td:first-child, table.bc th:first-child{ text-align:left; } table.bc tfoot td{ font-weight:800; border-top:2px solid var(--ink); }
   .attn{ background:#fdf0ef; border:1px solid #f1c6c2; border-radius:10px; padding:4px 14px; font-size:13.5px; }
   .attn.nlist .ni{ border-top-color:#efcdc9; }
   .attn.nlist .nn{ background:#c0392b; } .attn.nlist .nd{ background:#c0392b; }
@@ -138,8 +152,13 @@
       <div class="mute">Xin chào</div>
       <div style="font-weight:800;font-size:16px;" id="staffName"></div>
     </div>
-    <div class="tabs" id="staffTabs" style="margin-bottom:14px;"><button data-stab="Reg" class="on">Đăng ký lịch</button><button data-stab="Vp">Vi phạm <span id="vpBadge" class="badge hide"></span></button></div>
+    <div class="tabs" id="staffTabs" style="margin-bottom:14px;"><button data-stab="Reg" class="on">Đăng ký lịch</button><button data-stab="Sch">Lịch làm</button><button data-stab="Vp">Vi phạm <span id="vpBadge" class="badge hide"></span></button></div>
     <div id="stabVp" class="hide"></div>
+    <div id="stabSch" class="hide">
+      <div class="card" style="padding:12px 16px;"><div class="tabs" id="schTabs"><button data-sub="All" class="on">Lịch toàn rạp</button><button data-sub="Me">Bảng công của tôi</button></div></div>
+      <div id="schAll"></div>
+      <div id="schMe" class="hide"></div>
+    </div>
     <div id="stabReg">
     <div class="card hide" id="dobCard">
       <h2>Cập nhật ngày sinh</h2>
@@ -354,13 +373,73 @@ async function saveDob(){
 
 
 
+
+// ---- lịch làm & bảng công ----
+let SCHED=null, SCH_TAB='', BC={}, BC_YM='';
+const todayIso=()=>{ const t=vnParts(vnNow()); return isoOf(t.y,t.m,t.d); };
+const payPeriod=iso=>{ let Y=+iso.slice(0,4), M=+iso.slice(5,7); if(+iso.slice(8,10)>=26){ M++; if(M>12){M=1;Y++;} } return Y+'-'+String(M).padStart(2,'0'); };
+const payShift=(ym,k)=>{ let Y=+ym.slice(0,4), M=+ym.slice(5,7)+k; while(M<1){M+=12;Y--;} while(M>12){M-=12;Y++;} return Y+'-'+String(M).padStart(2,'0'); };
+const vnd=n=>Math.round(n||0).toLocaleString('vi-VN')+'đ';
+const hm=m=>Math.floor((m||0)/60)+':'+String(Math.round((m||0)%60)).padStart(2,'0');
+function setSchSub(s){ show('schAll', s==='All'); show('schMe', s==='Me'); document.querySelectorAll('#schTabs button').forEach(b=>b.classList.toggle('on', b.dataset.sub===s)); if(s==='Me') loadBc(); }
+async function loadSched(){
+  $('schAll').innerHTML='<div class="card"><div class="mute">Đang tải lịch…</div></div>';
+  try{ SCHED=(await val('sched'))||{}; }catch(e){ $('schAll').innerHTML='<div class="card"><div class="msg bad" style="display:block;">Không tải được lịch, thử lại.</div></div>'; return; }
+  renderSched();
+}
+function renderSched(){
+  const td=todayIso(); const L=Object.entries(SCHED||{}).map(([id,s])=>({id,...s})).filter(s=>s.t>=td && s.d).sort((a,b)=>a.f<b.f?-1:1);
+  const box=$('schAll');
+  if(!L.length){ box.innerHTML='<div class="card"><div class="mute">Quản lý chưa đẩy lịch làm cho thời gian tới.</div></div>'; return; }
+  if(!L.some(s=>s.id===SCH_TAB)) SCH_TAB=(L.find(s=>s.f<=td && s.t>=td)||L[0]).id;
+  const s=L.find(x=>x.id===SCH_TAB);
+  const tabs=L.length>1?'<div class="wtabs">'+L.map(x=>'<button data-sid="'+x.id+'" class="'+(x.id===SCH_TAB?'on':'')+'">'+dmyIso(x.f).slice(0,5)+' – '+dmyIso(x.t).slice(0,5)+'<span>'+(x.f<=td&&x.t>=td?'Đang diễn ra':'Sắp tới')+'</span></button>').join('')+'</div>':'';
+  const D=s.d||[], N=D.length;
+  let h='<table class="sch"><thead><tr><th rowspan="2" class="stk ph" style="width:84px;min-width:84px;max-width:84px;text-align:center;white-space:normal;">Số điện thoại</th><th rowspan="2" class="stk nm" style="left:84px;min-width:140px;">Họ và tên</th>'
+    +D.map((d,i)=>'<th colspan="4" style="background:'+(i%2?'#ffff00':'#ffe699')+';">'+escH(d[1])+'</th>').join('')+'</tr><tr>'
+    +D.map((d,i)=>'<th colspan="4" style="background:'+(i%2?'#ffff00':'#ffe699')+';">'+dmyIso(d[0]).slice(0,5)+'</th>').join('')+'</tr></thead><tbody>';
+  const mine=String(me && me.name||'');
+  (s.g||[]).forEach(g=>{
+    h+='<tr><td class="grp" colspan="2" style="background:#f2f2f2;position:sticky;left:0;z-index:2;">'+escH(g.l)+'</td><td class="grp" colspan="'+(N*4)+'"></td></tr>';
+    (g.r||[]).forEach(r=>{
+      h+='<tr'+(r.n===mine?' class="me"':'')+'><td class="stk ph" style="text-align:center;width:84px;min-width:84px;max-width:84px;">'+escH(r.p)+'</td><td class="stk nm" style="left:84px;min-width:140px;">'+escH(r.n)+'</td>';
+      (r.c||[]).forEach(c=>{
+        if(Array.isArray(c) && c.length){ let mins=0; c.forEach(x=>{ const a=x[0].split(':'), b=x[1].split(':'); let d=(+b[0]*60+ +b[1])-(+a[0]*60+ +a[1]); if(d<=0) d+=1440; mins+=d; });
+          h+='<td>'+c.map(x=>escH(x[0])).join('<br>')+'</td><td>'+c.map(x=>escH(x[1])).join('<br>')+'</td><td style="padding:0;font-weight:700;min-width:44px;">'+c.map(x=>'<div style="background:'+escH(x[3])+';color:'+escH(x[4])+';padding:0 3px;">'+escH(x[2])+'</div>').join('')+'</td><td>'+hm(mins)+'</td>'; }
+        else if(c==='O') h+='<td colspan="3" style="background:#bfbfbf;font-weight:700;">OFF</td><td>0:00</td>';
+        else h+='<td colspan="3"></td><td></td>';
+      });
+      h+='</tr>';
+    });
+  });
+  h+='</tbody></table>';
+  box.innerHTML='<div class="card">'+tabs+'<div class="sec-h" style="margin-top:4px;"><h2>Roster '+dmyIso(s.f)+' – '+dmyIso(s.t)+'</h2><span class="mute" style="font-size:12px;">Cập nhật '+fmtTs(s.at)+'</span></div>'
+    +(s.note?'<div class="notice" style="margin-bottom:10px;">'+escH(s.note)+'</div>':'')+'<div class="schwrap">'+h+'</div><div class="mute" style="font-size:12px;margin-top:6px;">Kéo ngang để xem các ngày. Dòng tô xanh là của bạn.</div></div>';
+  box.querySelectorAll('[data-sid]').forEach(b=>b.onclick=()=>{ SCH_TAB=b.dataset.sid; renderSched(); });
+}
+async function loadBc(){
+  const cur=payPeriod(todayIso()); if(!BC_YM) BC_YM=cur;
+  if(!(BC_YM in BC)){ $('schMe').innerHTML='<div class="card"><div class="mute">Đang tải bảng công…</div></div>'; try{ BC[BC_YM]=(await val('bc/'+BC_YM+'/'+me.k))||null; }catch(e){ $('schMe').innerHTML='<div class="card"><div class="msg bad" style="display:block;">Không tải được bảng công, thử lại.</div></div>'; return; } }
+  const v=BC[BC_YM], prev=payShift(cur,-1), from=payShift(BC_YM,-1)+'-26', to=BC_YM+'-25';
+  const sw='<div class="tabs" style="margin-bottom:12px;">'+[prev,cur].map(ym=>'<button data-ym="'+ym+'" class="'+(ym===BC_YM?'on':'')+'">Kỳ T'+Number(ym.slice(5))+'/'+ym.slice(0,4)+(ym===cur?' · hiện tại':'')+'</button>').join('')+'</div>';
+  let body;
+  if(!v || !v.r || !v.r.length) body='<div class="mute">Chưa có ca làm nào trong kỳ này.</div>';
+  else body='<div class="sum3"><div><span class="mute">Giờ công</span><b>'+hm(v.h)+'</b></div><div><span class="mute">Giờ OT (sau 22:00)</span><b>'+hm(v.o)+'</b></div><div><span class="mute">Lương tạm tính</span><b>'+vnd(v.p)+'</b></div></div>'
+    +'<div style="overflow-x:auto;"><table class="bc"><thead><tr><th>Ngày</th><th>Ca</th><th class="vt">VT</th><th>Giờ</th><th>OT</th><th>Tiền (đ)</th></tr></thead><tbody>'
+    +v.r.map(x=>'<tr><td>'+['CN','T2','T3','T4','T5','T6','T7'][new Date(x[0]+'T00:00:00Z').getUTCDay()]+' '+dmyIso(x[0]).slice(0,5)+(x[7]?' <span class="pill f-bb" title="Ngày lễ x4">Lễ x4</span>':'')+'</td><td>'+escH(x[1])+'–'+escH(x[2])+'</td><td class="vt">'+escH(x[3])+'</td><td>'+hm(x[4])+'</td><td>'+(x[5]?hm(x[5]):'—')+'</td><td>'+Math.round(x[6]||0).toLocaleString('vi-VN')+'</td></tr>').join('')
+    +'</tbody><tfoot><tr><td colspan="2">Tổng '+v.r.length+' ca</td><td class="vt"></td><td>'+hm(v.h)+'</td><td>'+(v.o?hm(v.o):'—')+'</td><td>'+Math.round(v.p||0).toLocaleString('vi-VN')+'</td></tr></tfoot></table></div>'
+    +'<div class="mute" style="font-size:12px;margin-top:8px;">Lương tạm tính theo ca trên bảng công: giờ thường × đơn giá, giờ sau 22:00 +30%, ngày lễ x4. Chưa gồm phụ cấp và các khoản khấu trừ.'+(v.op?' Trong đó tiền phụ trội OT: '+vnd(v.op)+'.':'')+'</div>';
+  $('schMe').innerHTML='<div class="card"><h2 style="margin-bottom:10px;">Bảng công của tôi · '+dmyIso(from)+' – '+dmyIso(to)+'</h2>'+sw+body+'</div>';
+  $('schMe').querySelectorAll('[data-ym]').forEach(b=>b.onclick=()=>{ BC_YM=b.dataset.ym; loadBc(); });
+}
+
 // ---- vi phạm ----
 let ADMIN_ACCT='', VP_ALL={}, VP_ME={}, VP_EDIT=null, VP_STAFF={};
 const VPF={'Biên bản':'f-bb','Nhắc nhở':'f-nn','Cam kết':'f-ck'};
 const escH=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const dmyIso=iso=>iso?iso.slice(8,10)+'/'+iso.slice(5,7)+'/'+iso.slice(0,4):'';
 const fmtTs=ms=>{ if(!ms) return ''; const p=vnParts(ms); return String(p.d).padStart(2,'0')+'/'+String(p.m+1).padStart(2,'0')+'/'+p.y+' '+String(p.hh!=null?p.hh:new Date(ms+7*3600e3).getUTCHours()).padStart(2,'0')+':'+String(p.mi!=null?p.mi:new Date(ms+7*3600e3).getUTCMinutes()).padStart(2,'0'); };
-function setStaffTab(t){ show('stabReg', t==='Reg'); show('stabVp', t==='Vp'); document.querySelectorAll('#staffTabs button').forEach(b=>b.classList.toggle('on', b.dataset.stab===t)); if(t==='Vp') renderVpStaff(); }
+function setStaffTab(t){ show('stabReg', t==='Reg'); show('stabVp', t==='Vp'); show('stabSch', t==='Sch'); if(t==='Sch'){ BC={}; setSchSub('All'); loadSched(); } document.querySelectorAll('#staffTabs button').forEach(b=>b.classList.toggle('on', b.dataset.stab===t)); if(t==='Vp') renderVpStaff(); }
 async function loadVpStaff(){ try{ VP_ME=(await val('vp/'+me.k))||{}; }catch(e){ VP_ME={}; } renderVpStaff(); }
 function vpSorted(obj){ return Object.entries(obj||{}).map(([id,v])=>({id,...v})).sort((a,b)=>(b.d||'').localeCompare(a.d||'') || (b.at||0)-(a.at||0)); }
 function renderVpStaff(){
@@ -616,9 +695,10 @@ async function adminSave(){
 $('btnLogin').onclick=doLogin;
 $('inPwd').addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
 $('btnDob').onclick=saveDob;
-$('btnLogout').onclick=()=>{ me=null; admin=false; document.body.classList.remove('wide'); ['vStaff','vAdmin','btnLogout','noticeBox','bdAgain'].forEach(x=>show(x,false)); ADMIN_ACCT=''; VP_ALL={}; VP_ME={}; $('stabVp').innerHTML=''; $('vpList').innerHTML=''; vpResetForm(); show('vLogin',true); $('inCode').value=''; $('inPwd').value=''; loadRemember(); ['tabOv','pvWeeks','weeks'].forEach(x=>$(x).innerHTML=''); };
+$('btnLogout').onclick=()=>{ me=null; admin=false; document.body.classList.remove('wide'); ['vStaff','vAdmin','btnLogout','noticeBox','bdAgain'].forEach(x=>show(x,false)); $('schAll').innerHTML=''; $('schMe').innerHTML=''; BC={}; SCHED=null; ADMIN_ACCT=''; VP_ALL={}; VP_ME={}; $('stabVp').innerHTML=''; $('vpList').innerHTML=''; vpResetForm(); show('vLogin',true); $('inCode').value=''; $('inPwd').value=''; loadRemember(); ['tabOv','pvWeeks','weeks'].forEach(x=>$(x).innerHTML=''); };
 document.querySelectorAll('#vAdmin .tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 document.querySelectorAll('#staffTabs button').forEach(b=>b.onclick=()=>setStaffTab(b.dataset.stab));
+document.querySelectorAll('#schTabs button').forEach(b=>b.onclick=()=>setSchSub(b.dataset.sub));
 $('btnVpSend').onclick=vpSend; $('btnVpCancel').onclick=vpResetForm; $('vpFilter').onchange=()=>renderVpList();
 $('btnAdminSave').onclick=adminSave;
 boot();
