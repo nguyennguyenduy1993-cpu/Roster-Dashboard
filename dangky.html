@@ -212,7 +212,7 @@ const dmy=iso=>{ const p=iso.split('-'); return p[2]+'/'+p[1]+'/'+p[0]; };
 const wdOf=iso=>new Date(iso+'T00:00:00Z').getUTCDay();
 const fmtMoment=ms=>{ const d=new Date(ms+OFF); return WD[d.getUTCDay()]+' '+String(d.getUTCDate()).padStart(2,'0')+'/'+String(d.getUTCMonth()+1).padStart(2,'0')+' lúc '+String(d.getUTCHours()).padStart(2,'0')+':'+String(d.getUTCMinutes()).padStart(2,'0'); };
 
-function upcomingWeeks(){ const t=vnParts(vnNow()); const iso=isoOf(t.y,t.m,t.d); const now=vnNow(); const fr=[]; for(let i=1;i<=28;i++){ const c=addDaysIso(iso,i); if(wdOf(c)===5) fr.push(c); } const lockedW=fr.filter(w=>now>=deadlineOf(w)).slice(0,1); const openW=fr.filter(w=>now<deadlineOf(w)).slice(0,2); return [...lockedW,...openW]; }
+function upcomingWeeks(){ const t=vnParts(vnNow()); const iso=isoOf(t.y,t.m,t.d); const now=vnNow(); const fr=[]; for(let i=-13;i<=28;i++){ const c=addDaysIso(iso,i); if(wdOf(c)===5) fr.push(c); } const lockedW=fr.filter(w=>now>=deadlineOf(w)).slice(-1); const openW=fr.filter(w=>now<deadlineOf(w)).slice(0,2); return [...lockedW,...openW]; }
 function deadlineOf(weekIso){ for(let k=1;k<=7;k++){ const c=addDaysIso(weekIso,-k); if(wdOf(c)===Number(CFG.cd)){ const p=isoParts(c); return vnMs(p.y,p.m,p.d,CFG.ct); } } return 0; }
 function windowInfo(){ const now=vnNow(); const t=vnParts(now); const today=isoOf(t.y,t.m,t.d); let open=null;
   for(let k=0;k<=7;k++){ const c=addDaysIso(today,-k); if(wdOf(c)===Number(CFG.od)){ const p=isoParts(c); const ms=vnMs(p.y,p.m,p.d,CFG.ot); if(ms<=now){ open=ms; break; } } }
