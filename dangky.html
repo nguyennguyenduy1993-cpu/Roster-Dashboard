@@ -56,6 +56,26 @@
   .hide{ display:none !important; }
   .foot{ text-align:center; margin-top:4px; }
   .tabs{ display:flex; gap:6px; flex-wrap:wrap; }
+  #staffTabs .tab-mkt{ background:#eaf2ff; border-color:#9db4dc; color:#1f5fbf; font-weight:800; }
+  #staffTabs .tab-mkt.on{ background:#1f5fbf; border-color:#1f5fbf; color:#fff; }
+  .bdmini{ padding:6px 11px; font-size:12px; background:#16130d; color:#e6c35c; border:1px solid #d9b44a; border-radius:999px; white-space:nowrap; }
+  .mkd{ font-size:14px; line-height:1.55; } .mkd mark{ background:#ffe066; color:inherit; padding:0 2px; border-radius:3px; font-weight:700; }
+  .mkd ul{ margin:2px 0 4px; padding-left:18px; } .mkd li{ margin:3px 0; } .mkd .mk-sub{ font-weight:700; margin:6px 0 2px; } .mkd .mk-p{ margin:2px 0; }
+  .mkd .mk-sec{ border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:8px; } .mkd .mk-sec h4{ margin:0 0 4px; font-size:13.5px; color:var(--brand); }
+  #mktPop{ position:fixed; inset:0; z-index:60; background:rgba(8,12,24,.94); display:flex; flex-direction:column; color:#fff; }
+  #mktPop .mk-head{ display:flex; justify-content:space-between; align-items:center; padding:12px 16px; font-size:14px; }
+  #mktPop .mk-view{ flex:1; overflow:hidden; position:relative; min-height:0; }
+  #mktPop .mk-track{ display:flex; height:100%; touch-action:pan-y; }
+  #mktPop .mk-slide{ min-width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:0 16px; }
+  #mktPop .mk-slide img{ max-width:100%; max-height:calc(100% - 64px); object-fit:contain; border-radius:12px; box-shadow:0 8px 30px rgba(0,0,0,.5); cursor:pointer; -webkit-user-drag:none; }
+  #mktPop .mk-txt{ width:min(100%,380px); height:min(calc(100% - 64px),560px); background:linear-gradient(160deg,#1f5fbf,#0b2a5e); border-radius:14px; display:flex; flex-direction:column; justify-content:center; padding:26px; cursor:pointer; box-shadow:0 8px 30px rgba(0,0,0,.5); }
+  #mktPop .mk-cap{ text-align:center; margin-top:10px; font-size:13px; line-height:1.4; } #mktPop .mk-cap span{ opacity:.8; }
+  #mktPop .mk-nav{ position:absolute; top:calc(50% - 32px); width:40px; height:40px; padding:0; border-radius:50%; border:none; background:rgba(255,255,255,.2); color:#fff; font-size:24px; line-height:40px; }
+  #mktPop .mk-foot{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 16px calc(16px + env(safe-area-inset-bottom)); min-height:64px; }
+  #mktPop .mk-dots span{ display:inline-block; width:8px; height:8px; border-radius:50%; background:rgba(255,255,255,.35); margin-right:6px; } #mktPop .mk-dots span.on{ background:#fff; }
+  #mktPop .mk-hint{ font-size:13px; opacity:.9; }
+  .mk-item{ display:flex; gap:12px; align-items:center; cursor:pointer; padding:10px 12px; }
+  .mk-th{ width:64px; height:96px; flex:none; border-radius:8px; background:#e8edf5 center top/cover no-repeat; display:flex; align-items:center; justify-content:center; font-size:22px; }
   #staffTabs .tab-sch{ background:#fff4d6; border-color:#f0b429; color:#8a5a00; font-weight:800; }
   #staffTabs .tab-sch.on{ background:linear-gradient(135deg,#f6a609,#e8590c); border-color:#e8590c; color:#fff; box-shadow:0 3px 10px rgba(232,89,12,.35); }
   .schwrap{ overflow:auto; max-height:75vh; border:1px solid #c4c4c4; border-radius:8px; -webkit-overflow-scrolling:touch; }
@@ -159,20 +179,21 @@
   <!-- Nhân viên -->
   <div id="vStaff" class="hide">
     <div id="demoBar" class="card hide" style="background:var(--brand-soft);border-color:#c9daf5;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;"><div><b>Đang xem thử màn hình nhân viên.</b> Bấm thử mọi chức năng được, không có gì được lưu hay gửi đi.</div><button class="pri" id="btnDemoExit">Thoát xem thử</button></div>
-    <div class="card">
-      <div class="mute">Xin chào</div>
-      <div style="font-weight:800;font-size:16px;" id="staffName"></div>
+    <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+      <div style="min-width:0;"><div class="mute">Xin chào</div>
+      <div style="font-weight:800;font-size:16px;" id="staffName"></div></div>
+      <span id="bdAgain" class="hide"><button id="btnBdAgain" class="bdmini">🎂 Thiệp sinh nhật</button></span>
     </div>
     <div id="schBanner" class="card hide" style="background:#fff8e1;border-color:#f3d27a;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;"><div id="schBannerTxt" style="font-size:13.5px;"></div><button class="pri" id="btnSchBanner">Xem lịch làm</button></div>
-    <div class="tabs" id="staffTabs" style="margin-bottom:14px;"><button data-stab="Sch" class="tab-sch">📅 Lịch làm <span id="schBadge" class="badge hide"></span></button><button data-stab="Reg" class="on">Đăng ký lịch</button><button data-stab="Vp">Vi phạm <span id="vpBadge" class="badge hide"></span></button></div>
+    <div class="tabs" id="staffTabs" style="margin-bottom:14px;"><button data-stab="Sch" class="tab-sch">📅 Lịch làm <span id="schBadge" class="badge hide"></span></button><button data-stab="Mkt" class="tab-mkt">📣 MKT <span id="mktBadge" class="badge hide"></span></button><button data-stab="Reg" class="on">Đăng ký lịch</button><button data-stab="Vp">Vi phạm <span id="vpBadge" class="badge hide"></span></button></div>
     <div id="stabVp" class="hide"></div>
+    <div id="stabMkt" class="hide"></div>
     <div id="stabSch" class="hide">
       <div class="card" style="padding:12px 16px;"><div class="tabs" id="schTabs"><button data-sub="All" class="on">Roster</button><button data-sub="Me">Bảng công</button></div></div>
       <div id="schAll"></div>
       <div id="schMe" class="hide"></div>
     </div>
     <div id="stabReg">
-    <div id="bdAgain" class="hide" style="margin-bottom:12px;"><button id="btnBdAgain" style="width:100%;background:#16130d;color:#e6c35c;border:1px solid #d9b44a;font-weight:700;">🎂 Xem lại thiệp sinh nhật</button></div>
     <div id="weeks"></div>
     </div>
   </div>
@@ -371,6 +392,7 @@ async function openStaff(){
   await renderWeeks();
   loadVpStaff();
   checkBirthday();
+  await loadMkt(); await mkIntro();
   await checkSchedNotice();
   if(SCHED && Object.values(SCHED).some(s=>s && s.d && s.t>=todayIso())) setStaffTab('Sch');
   startPoll();
@@ -390,6 +412,96 @@ async function saveDob(){
 
 
 
+
+// ---- MKT: chương trình marketing ----
+let MKT=[];
+// Chương trình mẫu cho chế độ Xem thử màn hình nhân viên (hình: file demo-xmas.jpg cùng thư mục)
+const DEMO_MKT={"n": "Galaxy XMAS 2026 – SĂN QUÀ ẢO, NHẬN QUÀ THẬT", "f": "2026-12-01", "t": "2026-12-31", "s": [{"h": "FAST PASS", "on": true, "tg": "Từ ==01/12/2026 – 31/12/2026==.", "dt": "- Rạp: Toàn bộ cụm rạp Galaxy toàn quốc.", "tl": "- Member đã thực hiện giao dịch trực tuyến (online) mua vé xem phim và/hoặc combo bắp nước (Concession) sẽ được sử dụng làn ưu tiên (Fast Pass) tại rạp.\n- Làn FastPass ==chỉ áp dụng== cho mục đích nhận sản phẩm đã mua trước (vé, bắp nước, combo).\nĐối với khách có nhu cầu mua thêm sản phẩm tại rạp:\n- Vui lòng sử dụng làn giao dịch thông thường tại quầy.\n- Hoặc thực hiện giao dịch qua máy bán hàng tự động (Kiosk).\n- Hoặc mua thêm qua ứng dụng Galaxy Cinema\nHướng dẫn sử dụng:\n- Vui lòng di chuyển đến làn Fast Pass tại quầy vé/bắp nước và xuất trình mã đơn hàng trên thiết bị di động.\n- Nhân viên sẽ kiểm tra và hỗ trợ xuất vé/ giao sản phẩm tương ứng.\n- Sau khi hoàn tất nhận hàng, khách không thể thay đổi, hoàn trả hoặc yêu cầu hoàn tiền cho đơn hàng.", "dk": "- Áp dụng cho khách là thành viên Galaxy Cinema có giao dịch online hợp lệ.\n- Fast Pass ==chỉ áp dụng== cho việc nhận sản phẩm đã thanh toán trước, ==không áp dụng cho giao== dịch mua mới tại quầy.\n- Mỗi giao dịch online hợp lệ tương ứng với một lượt sử dụng FastPass.\n- Khách chuẩn bị sẵn mã vé / mã đơn hàng để đối soát nhanh tại quầy.\n- Galaxy Cinema có quyền từ chối phục vụ tại làn Fast Pass nếu khách không đáp ứng đúng điều kiện chương trình."}, {"h": "Scheme 1: SĂN QUÀ ẢO - NHẬN QUÀ THẬT", "on": true, "tg": "Từ ==01/12 – 31/12/2026==.", "dt": "- Tất cả member tại Galaxy Cinema (Member).\n- Rạp: Toàn bộ cụm rạp Galaxy toàn quốc.", "tl": "- Khách tham gia chương trình trải nghiệm tương tác trên ứng dụng Galaxy Cinema để nhận các quà tặng theo chủ đề Giáng Sinh.\n- Quà tặng sẽ được thả tự động vào tài khoản thành viên (TKTV) của khách.\n- Tại mỗi cấp bậc, khách ==chỉ được nhận 01 quà== chính của cấp bậc đó; và có thể nhận quà phụ khác trong cùng cấp bấc (==tối đa 02 quà== phụ cho 1 cấp bậc).\n- Member sau khi giao dịch nhận được lượt tương tác, truy cập ứng dụng Galaxy Cinema và sử dụng tính năng AR Camera, sử dụng lượt tương tác để quét các khu vực trang trí tại rạp và nhận quà tặng.\n- Chương trình trải nghiệm tương tác có tổng cộng 6 cấp độ, khách lần lượt vượt và nhận quà theo cấp độ.\n- Mỗi lượt tham gia tương đương với một lần quét và nhận quà tại khu vực trang trí.\n- Khách chỉ có thể tìm các vật phẩm tại các cụm rạp Galaxy Cinema.\nCách đổi lượt chơi:\nKhách có thể tích lũy lượt tham gia qua 2 phương thức:\n- Thực hiện giao dịch mua Vé xem phim và Combo có sản phẩm Pepsi (không áp dung Vé/Combo U22) trong cùng ==01 giao dịch==, nhận ==01 lượt==\n- Sử dụng điểm tích lũy thành viên (Star) để đổi lấy lượt quét nhận quà. ==15 Stars== = ==01 lượt==\nDanh sách quà tặng:\n- Cấp độ | Quà Tặng | Cấp độ | Quà Tặng\n- Cấp độ 1 | Lốc (6 lon)Pepsi Kem Dâu | Cấp độ 4 | Gối “Mơ-gic”\n- Cấp độ 2 | Nến “Glow-phai” | Cấp độ 5 | Đèn “Tiên-kool”\n- Cấp độ 3 | Thùng Pepsi | Cấp độ 6 | Holy Sứ\n- Trong ngày ==12/12== và ==24/12== dành cho khách đạt Cấp độ 6, member có giao dịch hợp lệ sớm nhất nhận quà tặng từ nhà tài trợ SkyJoy – Vietjet, gồm:\n- Ngày ==12/12== | Ngày ==24/12==\n- ==5 Vé== máy bay Vietjet (Skypoint) ==Miễn phí== 1 chiều | ==10 Vé== máy bay Vietjet (Skypoint) ==Miễn phí== 1 chiều\n- 12 Gói Gold Lite ưu tiên sân bay (Ưu tiền làm thủ tục, hành lý kg gửi, ra cửa sân bay sớm) | 28 Gói Gold Lite ưu tiên sân bay (Ưu tiền làm thủ tục, hành lý kg gửi, ra cửa sân bay sớm)\nThể lệ chương trình tóm tắt:\n- Lượt nhận quà thành công ==chỉ được hệ thống== ghi nhận khi khách thực hiện thao tác thành công và nhìn thấy màn hình hiển thị màn hình quà tặng.\n- Vui lòng trình mã quà tặng trên thiết bị điện thoại/di động khi đến đổi quà hiện vật tại quầy vé.\n- Đối với các quà tặng là Voucher ưu đãi (phiếu ưu đãi) từ các đối tác hợp tác, khách sẽ nhận thông qua hướng dẫn nhận thưởng trong điều khoản áp dụng và có tài khoản member Sky Joy trùng số điện thoại với tài khoản member Galaxy Cinema.\n- Chương trình ==không áp dụng đồng thời== với chính sách tích lũy điểm sao (Star Point). Theo đó, các giao dịch phát sinh kể từ thời điểm khách xác nhận tham gia chương trình sẽ ==không được ghi nhận== tích lũy điểm sao (Star Point) cho đến khi chương trình kết thúc.", "dk": "Điều kiện áp dụng quà tặng tóm tắt:\n- Phần quà là các voucher ưu đãi từ đối tác hoặc hiện vật, tặng phẩm từ Galaxy Cinema.\n- Hạn sử dụng ưu đãi: Thời hạn đổi quà là 03 ngày kể từ ngày khách nhận được thông báo và thẻ quà trên hệ thống. Sau thời hạn này, nếu khách chưa thực hiện đổi quà, quà tặng sẽ tự động chuyển sang trạng thái \"==Hết hạn== đổi\".\n- Áp dụng cho thành viên Galaxy Cinema nhận được e-vouchers.\n- Ưu đãi ==không có giá trị chuyển nhượng==, ==không hoàn lại== hay quy đổi thành tiền mặt.\n- Đối với các ưu đãi từ đối tác: Áp dụng theo điều kiện, điều khoản thể hiện trên phiếu ưu đãi / thẻ ưu đãi.\n- Đối với các ưu đãi / quà tặng Galaxy Cinema: Áp dụng theo điều kiện, điều khoản thể hiện trên phiếu / thẻ ưu đãi.\n- Chương trình có thể ==kết thúc sớm== khi số lượng quà tặng đã hết.\n- Galaxy Cinema không giải quyết gia hạn sử dụng ưu đãi trường hợp quá hạn sử dụng và khách không sử dụng ưu đãi.", "ln": "- Tính năng AR Camera được phát triển bởi bên thứ 3 (DeHub – đối tác của Galaxy Cinema)\n- Lượt tương tác ==tối đa 4 lượt/== ngày và ==tối đa 20 lượt== trong thời gian CT."}, {"h": "Scheme 2: ĐƯỜNG ĐUA TUYẾT", "on": true, "tg": "Từ ==01/12 – 31/12/2026==.", "dt": "- Tất cả member tại Galaxy Cinema (Member).\n- Rạp: Toàn bộ cụm rạp Galaxy toàn quốc.", "tl": "- Member Galaxy Cinema có tổng chi tiêu tích lũy cao nhất trong thời gian diễn ra chương trình. Tổng chi tiêu được tính trên toàn bộ giao dịch mua vé xem phim và bắp nước hợp lệ của khách.\n- Giá trị giao dịch được ghi nhận hợp lệ khi có giao dịch bằng tổng giá trị vé xem phim và bắp nước trong cùng một giao dịch hợp lệ.\n- Ví dụ: Khách sử dụng Movie Voucher để thanh toán khi mua ==03 vé== phải đồng thời có ít nhất ==01 vé== được thanh toán bằng tiền mặt hoặc các phương thức thanh toán hợp lệ khác, kèm theo ==01 Combo== bắp nước Pepsi (==không áp dụng Vé/ Combo== U22) hợp lệ.\n- Giao dịch ==không áp dụng tích lũy== Star Point hoặc có sử dụng Star Point để thanh toán sẽ ==không được ghi nhận== vào kết quả Đua Top Giáng Sinh.\nTHỂ LỆ CHƯƠNG TRÌNH TÓM TẮT:\n- Bước 1: Đăng nhập TKTV Galaxy Cinema trên app/web Galaxy Cinema\n- Bước 2: Nhấn \"Xác nhận tham gia\" tại mục \"Tài khoản\"\n- Bước 3: Thực hiện giao dịch mua vé + combo bắp nước hợp lệ theo quy định\n- Bước 4: Hệ thống tự động ghi nhận các giao dịch phát sinh sau thời điểm khách xác nhận tham gia và cập nhật thứ hạng trên bảng xếp hạng chương trình.\n- Bước 5: Theo dõi thứ hạng và tiếp tục tích lũy giá trị giao dịch để nâng cao vị trí trên bảng xếp hạng.\n- Khách cần đăng nhập tài khoản thành viên Galaxy Cinema và thực hiện xác nhận tham gia chương trình. Các giao dịch hợp lệ phát sinh kể từ thời điểm xác nhận tham gia sẽ được hệ thống tự động ghi nhận để tính thứ hạng theo thể lệ chương trình.\nPhần quà đặc biệt:\n- Giải | Quà tặng | Số lượng\n- Hạng 1 | Samsung Galaxy Z Fold 8 Ultra | 01\n- Hạng 2 | TV Mini LED 65’’ | 01\n- Hạng 3 | Samsung Galaxy Buds4 Pro | 01\n- Hạng 4-5-6-7-8 | Vé máy bay Vietjet (Skypoint) ==Miễn phí== 1 chiều | 05\n- Tổng | 08", "dk": "- ==Chỉ áp dụng== cho các giao dịch trực tuyến tại website/app Galaxy Cinema phát sinh trong thời gian diễn ra chương trình\n- Khách có tài khoản thành viên Galaxy Cinema hợp lệ và đăng nhập tài khoản tại thời điểm thực hiện giao dịch.\n- Giao dịch hợp lệ phải phát sinh đồng thời vé xem phim và ít nhất 01 sản phẩm Combo Bắp Nước có sản phẩm Pepsi (không áp dung Vé/Combo U22) trong cùng một giao dịch.\n- Giao dịch phải được thanh toán thành công, không thuộc trường hợp hủy hoặc hoàn tiền và được hệ thống Galaxy Cinema ghi nhận hợp lệ.\n- Hệ thống Galaxy Cinema tự động ghi nhận giá trị các giao dịch hợp lệ để cộng dồn và xếp hạng khách theo thể lệ chương trình.\n- Chương trình ==không áp dụng== đối với các giao dịch mua theo nhóm (Group-sale), mua dưới hình thức khuyến mãi doanh nghiệp (Co-sale) hoặc vi phạm các chính sách chương trình có dấu hiệu sử dụng tài khoản giả mạo, thông tin không chính xác hoặc các phương thức gian lận khác nhằm trục lợi cá nhân hoặc tập thể.\n- Chương trình không đồng thời áp dụng chính sách tích lũy điểm sao (Star Point) kể từ thời điểm khách xác nhận tham gia chương trình. Các giao dịch phát sinh trong thời gian diễn ra chương trình, khách sẽ ==không được tích lũy== điểm sao cho đến khi chương trình kết thúc.\n- Giao dịch không hợp lệ là các giao dịch không đáp ứng điều kiện tham gia chương trình hoặc được xác định có dấu hiệu gian lận, giả mạo hoặc trục lợi, bao gồm nhưng không giới hạn ở các trường hợp sau:\n- Giao dịch không đáp ứng đầy đủ điều kiện tham gia theo thể lệ chương trình.\n- Giao dịch bị hủy, hoàn tiền hoặc ==không được hệ thống== Galaxy Cinema ghi nhận hợp lệ.\n- Giao dịch được tạo lập, chia nhỏ, lặp lại hoặc thu thập có chủ đích nhằm tăng số lượng giao dịch, điểm tích lũy hoặc thứ hạng Đua Top trái với thể lệ chương trình.\n- Giao dịch có dấu hiệu sử dụng tài khoản giả mạo, thông tin không chính xác hoặc các phương thức gian lận khác nhằm trục lợi cá nhân hoặc tập thể.\n- Giao dịch có dấu hiệu bất thường, trùng lặp, liên tục về tần suất, thời gian, địa điểm hoặc hình thức mua vé, không phù hợp với hoạt động giao dịch thông thường và có căn cứ cho thấy nhằm làm sai lệch kết quả chương trình.\n- Số lượng phim member giao dịch ==không được vượt quá== ==02 phim== trong cùng 01 khung giờ (trong vòng 2-3 tiếng) hoặc ==2 suất== chiếu của cùng phim trong 01 khung giờ (trong vòng 2-3 tiếng)\n- Số lượng phim member giao dịch ==không được vượt quá== ==03 phim== trong cùng 01 ngày hoặc quá ==03 suất== của cùng phim trong 01 ngày\n- Giao dịch vé phim hoặc bắp/nước ==không được vượt quá== ==2 giao dịch== tại ít nhất 2 tỉnh/thành phố trong cùng 1 ngày\n- Giao dịch sử dụng điểm sao (Star Point) để thanh toán toàn bộ hoặc một phần giá trị giao dịch được xem là giao dịch áp dụng quyền lợi thành viên và ==không được áp dụng== đồng thời với chương trình này; do đó, giao dịch thanh toán bằng điểm sao (Star Point) ==không được ghi nhận== vào kết quả Đua Top.\n- Galaxy Cinema có quyền kiểm tra, đối soát và xác minh tính hợp lệ của các giao dịch tham gia Chương trình dựa trên dữ liệu giao dịch và thông tin đối soát của hệ thống. Trong thời gian xác minh, kết quả xếp hạng hiển thị trên hệ thống được xem là kết quả tạm tính và có thể được điều chỉnh sau khi hoàn tất kiểm tra; thời gian xác minh ==tối đa 10 ngày== làm việc kể từ thời điểm Galaxy Cinema phát hiện hoặc ghi nhận dấu hiệu bất thường. Sau khi xác minh, các giao dịch hợp lệ sẽ được ghi nhận hoặc cập nhật vào kết quả Đua Top; các giao dịch không hợp lệ sẽ bị loại khỏi kết quả mà không cần phải thông báo.\nDanh sách Combo bắp nước có sản phẩm Pepsi:\n- Combo 1 BigCombo 1 Big ExtraCombo 1 Big Extra PremiumFood 1 ComboFood 2 ComboCombo ==3Combo== 4 | Combo 2 BigCombo 2 Big ExtraCombo 2 Big Extra PremiumSnacking Combo 2XCombo 3 ExtraCombo 4 Extra"}], "id": "demo-xmas", "iv": "demo", "img": "demo-xmas.jpg", "at": 1};
+const MKF=[['tg','⏰','Thời gian'],['dt','👥','Đối tượng áp dụng'],['tl','📋','Thể lệ tham gia'],['dk','✅','Điều kiện áp dụng'],['pos','🖥️','Thao tác trên POS / App'],['ln','⚠️','Lưu ý']];
+const mkEsc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function mkRender(txt){
+  const lines=String(txt||'').split('\n').map(s=>s.trim()).filter(Boolean); let h='', ul=false;
+  const fmt=s=>mkEsc(s).replace(/==(.+?)==/g,'<mark>$1</mark>');
+  lines.forEach(l=>{ if(/^- /.test(l)){ if(!ul){ h+='<ul>'; ul=true; } h+='<li>'+fmt(l.slice(2))+'</li>'; }
+    else { if(ul){ h+='</ul>'; ul=false; } h+=(/:$/.test(l)&&l.length<90)?'<div class="mk-sub">'+fmt(l)+'</div>':'<div class="mk-p">'+fmt(l)+'</div>'; } });
+  if(ul) h+='</ul>'; return h;
+}
+const MKSK=()=>'dk-mkseen-'+slug+'-'+(me?me.k:'');
+function mkSeen(){ try{ return JSON.parse(localStorage.getItem(MKSK())||'{}')||{}; }catch(e){ return {}; } }
+function mkIsNew(p){ return mkSeen()[p.id]!==(p.at||1); }
+function mkMarkSeen(p){ const s=mkSeen(); s[p.id]=p.at||1; try{ localStorage.setItem(MKSK(),JSON.stringify(s)); }catch(e){} updMkBadge(); }
+function updMkBadge(){ const b=$('mktBadge'); if(!b) return; const n=MKT.filter(mkIsNew).length; b.textContent=n; b.classList.toggle('hide',!n); }
+const mkStTxt=p=>p.f<=todayIso()?'Đang diễn ra':'Sắp diễn ra · từ '+dmyIso(p.f).slice(0,5);
+const mkPill=p=>'<span class="pill '+(p.f<=todayIso()?'open':'wait')+'">'+mkStTxt(p)+'</span>';
+async function loadMkt(){
+  let v; try{ v=(await rest('cinemas/'+slug+'/mkt'))||{}; }catch(e){ v=DEMO?{}:null; } if(v===null) return MKT;
+  const td=todayIso(), lim=addDaysIso(td,7);
+  MKT=Object.entries(v).filter(([id,p])=>p && p.f && p.t && p.t>=td && p.f<=lim && (p.s||[]).some(x=>x && x.on!==false))
+    .map(([id,p])=>({...p,id})).sort((a,b)=>a.f.localeCompare(b.f)||String(a.n||'').localeCompare(String(b.n||'')));
+  try{ const keep=new Set(MKT.map(p=>'dk-mki-'+slug+'-'+p.id)); Object.keys(localStorage).filter(k=>k.indexOf('dk-mki-'+slug+'-')===0 && !keep.has(k)).forEach(k=>localStorage.removeItem(k)); }catch(e){}
+  if(DEMO) MKT=[DEMO_MKT, ...MKT.filter(p=>p.id!==DEMO_MKT.id)];
+  updMkBadge(); return MKT;
+}
+const MKIMG={};
+async function mkImg(p){
+  if(!p.iv) return ''; const key='dk-mki-'+slug+'-'+p.id;
+  if(p.img){ if(MKIMG[key]) return MKIMG[key].d; const ok=await new Promise(r=>{ const im=new Image(); im.onload=()=>r(true); im.onerror=()=>r(false); im.src=p.img; }); MKIMG[key]={v:p.iv,d:ok?p.img:''}; return MKIMG[key].d; }
+  if(MKIMG[key] && MKIMG[key].v===p.iv) return MKIMG[key].d;
+  try{ const c=JSON.parse(localStorage.getItem(key)||'null'); if(c && c.v===p.iv && c.d){ MKIMG[key]=c; return c.d; } }catch(e){}
+  try{ const d=(await rest('cinemas/'+slug+'/mktImg/'+p.id))||''; const c={v:p.iv,d}; if(d){ MKIMG[key]=c; try{ localStorage.setItem(key,JSON.stringify(c)); }catch(e){} } return d; }catch(e){ return ''; }
+}
+function mkDetail(p){ return new Promise(async res=>{
+  mkMarkSeen(p); const img=await mkImg(p); const S=(p.s||[]).filter(x=>x && x.on!==false); let si=0;
+  const ov=document.createElement('div'); ov.id='mktDetail'; ov.style.cssText='position:fixed;inset:0;z-index:70;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch;';
+  const done=()=>{ ov.remove(); res(); };
+  const draw=()=>{ const s=S[si]||{};
+    ov.innerHTML='<div class="wrap" style="max-width:560px;"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;position:sticky;top:0;background:var(--bg);padding:4px 0 10px;z-index:2;"><button data-back>‹ Quay lại</button>'+mkPill(p)+'</div>'
+     +'<div class="card mkd"><div style="font-weight:800;font-size:17px;line-height:1.35;">'+mkEsc(p.n)+'</div><div class="mute" style="font-size:12.5px;margin:3px 0 12px;">'+dmyIso(p.f)+' – '+dmyIso(p.t)+'</div>'
+     +(S.length>1?'<div class="tabs" style="margin-bottom:10px;">'+S.map((x,i)=>'<button data-si="'+i+'" class="'+(i===si?'on':'')+'">'+mkEsc(x.h||('Phần '+(i+1)))+'</button>').join('')+'</div>':(s.h?'<div style="font-weight:800;color:var(--brand);margin-bottom:8px;">'+mkEsc(s.h)+'</div>':''))
+     +MKF.map(([k,ic,lab])=>String(s[k]||'').trim()?'<div class="mk-sec"><h4>'+ic+' '+lab+'</h4>'+mkRender(s[k])+'</div>':'').join('')+'</div>'
+     +(img?'<div class="mute" style="font-size:12.5px;margin:4px 0 6px;">Hình chương trình</div><img src="'+img+'" alt="" style="width:100%;border-radius:12px;display:block;margin-bottom:12px;">':'')
+     +'<button data-back2 class="pri" style="width:100%;margin-bottom:20px;">Đã hiểu</button></div>';
+    ov.querySelectorAll('[data-si]').forEach(b=>b.onclick=()=>{ si=+b.dataset.si; draw(); });
+    ov.querySelector('[data-back]').onclick=done; ov.querySelector('[data-back2]').onclick=done; };
+  draw(); document.body.appendChild(ov); ov.scrollTop=0;
+}); }
+// Popup poster khi đăng nhập: phải lướt hết mới đóng được
+function mkIntro(){ return new Promise(async res=>{
+  if(!MKT.length){ res(); return; }
+  const L=MKT.slice(), n=L.length, imgs=await Promise.all(L.map(p=>mkImg(p)));
+  let i=0, maxSeen=0;
+  const ov=document.createElement('div'); ov.id='mktPop';
+  ov.innerHTML='<div class="mk-head"><b>📣 Chương trình đang chạy</b><span data-cnt></span></div>'
+   +'<div class="mk-view"><div class="mk-track">'+L.map((p,k)=>'<div class="mk-slide">'
+      +(imgs[k]?'<img data-open="'+k+'" src="'+imgs[k]+'" alt="">':'<div class="mk-txt" data-open="'+k+'"><div style="font-size:12px;letter-spacing:.08em;opacity:.8;margin-bottom:10px;">📣 CHƯƠNG TRÌNH MKT</div><div style="font-size:22px;font-weight:800;line-height:1.3;">'+mkEsc(p.n)+'</div><div style="margin-top:14px;font-size:14px;">'+dmyIso(p.f)+' – '+dmyIso(p.t)+'</div></div>')
+      +'<div class="mk-cap"><b>'+mkEsc(p.n)+'</b><br><span>'+mkStTxt(p)+' · Chạm vào hình để xem chi tiết</span></div></div>').join('')+'</div>'
+   +'<button data-prev class="mk-nav" style="left:8px;">‹</button><button data-next class="mk-nav" style="right:8px;">›</button></div>'
+   +'<div class="mk-foot"><div class="mk-dots">'+L.map(()=>'<span></span>').join('')+'</div><div data-hint class="mk-hint">Lướt để xem tiếp ›</div><button data-close class="pri hide">Đã xem hết · Đóng</button></div>';
+  document.body.appendChild(ov); document.body.style.overflow='hidden';
+  const tr=ov.querySelector('.mk-track'), dots=[...ov.querySelectorAll('.mk-dots span')];
+  const go=k=>{ i=Math.max(0,Math.min(n-1,k)); maxSeen=Math.max(maxSeen,i); tr.style.transition='transform .3s ease'; tr.style.transform='translateX('+(-i*100)+'%)';
+    dots.forEach((d,j)=>d.classList.toggle('on',j===i)); ov.querySelector('[data-cnt]').textContent=(i+1)+'/'+n;
+    ov.querySelector('[data-prev]').style.visibility=i>0?'visible':'hidden'; ov.querySelector('[data-next]').style.visibility=i<n-1?'visible':'hidden';
+    const all=maxSeen>=n-1; ov.querySelector('[data-close]').classList.toggle('hide',!all); ov.querySelector('[data-hint]').classList.toggle('hide',all); };
+  let x0=null, y0=0, dx=0, moved=false;
+  const view=ov.querySelector('.mk-view');
+  view.addEventListener('touchstart',e=>{ x0=e.touches[0].clientX; y0=e.touches[0].clientY; dx=0; moved=false; tr.style.transition='none'; },{passive:true});
+  view.addEventListener('touchmove',e=>{ if(x0===null) return; dx=e.touches[0].clientX-x0; if(Math.abs(dx)>8 && Math.abs(dx)>Math.abs(e.touches[0].clientY-y0)){ moved=true; tr.style.transform='translateX(calc('+(-i*100)+'% + '+dx+'px))'; } },{passive:true});
+  view.addEventListener('touchend',()=>{ if(x0===null) return; x0=null; if(moved && dx<-40) go(i+1); else if(moved && dx>40) go(i-1); else go(i); setTimeout(()=>{ moved=false; },50); });
+  ov.querySelector('[data-prev]').onclick=()=>go(i-1); ov.querySelector('[data-next]').onclick=()=>go(i+1);
+  ov.querySelectorAll('[data-open]').forEach(el=>el.onclick=async()=>{ if(moved) return; await mkDetail(L[+el.dataset.open]); });
+  const onKey=e=>{ if(document.getElementById('mktDetail')) return; if(e.key==='ArrowRight') go(i+1); else if(e.key==='ArrowLeft') go(i-1); };
+  document.addEventListener('keydown',onKey);
+  ov.querySelector('[data-close]').onclick=()=>{ document.removeEventListener('keydown',onKey); ov.remove(); document.body.style.overflow=''; res(); };
+  go(0);
+}); }
+async function renderMktTab(){
+  const box=$('stabMkt');
+  if(!MKT.length){ box.innerHTML='<div class="card"><div class="mute">Hiện chưa có chương trình nào.</div></div>'; return; }
+  box.innerHTML=MKT.map((p,k)=>'<div class="card mk-item" data-k="'+k+'"><div class="mk-th" data-th="'+k+'">📣</div><div style="flex:1;min-width:0;"><div style="font-weight:800;line-height:1.35;">'+mkEsc(p.n)+(mkIsNew(p)?' <span class="badge">Mới</span>':'')+'</div><div class="mute" style="font-size:12.5px;margin:3px 0 6px;">'+dmyIso(p.f)+' – '+dmyIso(p.t)+'</div>'+mkPill(p)+'</div><div style="font-size:22px;color:var(--mute);">›</div></div>').join('');
+  box.querySelectorAll('.mk-item').forEach(el=>el.onclick=async()=>{ await mkDetail(MKT[+el.dataset.k]); renderMktTab(); });
+  MKT.forEach(async(p,k)=>{ const d=await mkImg(p); const el=box.querySelector('[data-th="'+k+'"]'); if(el && d){ el.style.backgroundImage='url("'+d+'")'; el.textContent=''; } });
+}
 
 // ---- lịch làm & bảng công ----
 let SCHED=null, SCH_TAB='', BC={}, BC_YM='';
@@ -474,13 +586,13 @@ async function startDemo(){
   show('vAdmin',false); show('vStaff',true); show('demoBar',true);
   $('staffName').textContent=me.name+' · MSNV '+me.k+' (mẫu)';
   BC={}; BC_YM=''; SCH_TAB='';
-  setStaffTab('Reg'); SCHED=null; await renderWeeks($('weeks'), me, true); loadVpStaff(); await checkSchedNotice(); setStaffTab('Sch');
+  setStaffTab('Reg'); SCHED=null; await renderWeeks($('weeks'), me, true); loadVpStaff(); await loadMkt(); await mkIntro(); await checkSchedNotice(); setStaffTab('Sch');
   show('bdAgain', true); $('btnBdAgain').onclick=()=>showBdCard('Nhân viên mẫu', todayIso().slice(8,10)+'/'+todayIso().slice(5,7));
   window.scrollTo({top:0});
 }
 function exitDemo(){
   DEMO=false; me=null; show('demoBar',false); show('schBanner',false); show('vStaff',false); show('bdAgain',false); show('vAdmin',true);
-  ['weeks','stabVp','schAll','schMe'].forEach(x=>$(x).innerHTML=''); VP_ME={}; BC={}; setTab('Ov'); window.scrollTo({top:0});
+  ['weeks','stabVp','stabMkt','schAll','schMe'].forEach(x=>$(x).innerHTML=''); VP_ME={}; MKT=[]; BC={}; setTab('Ov'); window.scrollTo({top:0});
 }
 // ---- DUYNH: xem lịch làm từng rạp ----
 async function loadScAdmin(){
@@ -529,7 +641,7 @@ async function checkSchedNotice(){
 // cập nhật khi quay lại trang / mỗi 2 phút
 let POLL=null;
 function startPoll(){ clearInterval(POLL); POLL=setInterval(()=>{ if(me && !DEMO && document.visibilityState==='visible') pollUpdates(); }, 120000); }
-async function pollUpdates(){ if(!me || DEMO) return; await refreshCfg(); try{ SCHED=(await val('sched'))||{}; }catch(e){} updSchBadge(); checkSchedNotice(); }
+async function pollUpdates(){ if(!me || DEMO) return; await refreshCfg(); try{ SCHED=(await val('sched'))||{}; }catch(e){} updSchBadge(); checkSchedNotice(); await loadMkt(); if(!$('stabMkt').classList.contains('hide')) renderMktTab(); }
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && me && !DEMO) pollUpdates(); });
 
 
@@ -620,7 +732,7 @@ const VPF={'Biên bản':'f-bb','Nhắc nhở':'f-nn','Cam kết':'f-ck'};
 const escH=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const dmyIso=iso=>iso?iso.slice(8,10)+'/'+iso.slice(5,7)+'/'+iso.slice(0,4):'';
 const fmtTs=ms=>{ if(!ms) return ''; const p=vnParts(ms); return String(p.d).padStart(2,'0')+'/'+String(p.m+1).padStart(2,'0')+'/'+p.y+' '+String(p.hh!=null?p.hh:new Date(ms+7*3600e3).getUTCHours()).padStart(2,'0')+':'+String(p.mi!=null?p.mi:new Date(ms+7*3600e3).getUTCMinutes()).padStart(2,'0'); };
-function setStaffTab(t){ show('stabReg', t==='Reg'); show('stabVp', t==='Vp'); show('stabSch', t==='Sch'); if(t==='Sch'){ BC={}; BC_Y=0; BC_YM=''; setSchSub('All'); loadSched(); } document.querySelectorAll('#staffTabs button').forEach(b=>b.classList.toggle('on', b.dataset.stab===t)); if(t==='Vp') renderVpStaff(); }
+function setStaffTab(t){ show('stabReg', t==='Reg'); show('stabVp', t==='Vp'); show('stabSch', t==='Sch'); show('stabMkt', t==='Mkt'); if(t==='Mkt') renderMktTab(); if(t==='Sch'){ BC={}; BC_Y=0; BC_YM=''; setSchSub('All'); loadSched(); } document.querySelectorAll('#staffTabs button').forEach(b=>b.classList.toggle('on', b.dataset.stab===t)); if(t==='Vp') renderVpStaff(); }
 async function loadVpStaff(){ VP_YS=0; if(DEMO){ VP_ME=demoVp(); renderVpStaff(); return; } try{ VP_ME=(await val('vp/'+me.k))||{}; }catch(e){ VP_ME={}; } renderVpStaff(); }
 function vpSorted(obj){ return Object.entries(obj||{}).map(([id,v])=>({id,...v})).sort((a,b)=>(b.d||'').localeCompare(a.d||'') || (b.at||0)-(a.at||0)); }
 function renderVpStaff(){
@@ -778,9 +890,7 @@ async function checkBirthday(){
   try{ const dob=await val('dob/'+me.k); if(!/^\d{4}-\d{2}-\d{2}$/.test(String(dob||''))) return;
     const t=vnParts(vnNow()); if(Number(dob.slice(5,7))!==t.m+1) return;
     const dd=dob.slice(8,10)+'/'+dob.slice(5,7); show('bdAgain',true); $('btnBdAgain').onclick=()=>showBdCard(me.name, dd);
-    const ym=t.y+'-'+String(t.m+1).padStart(2,'0'); let seen=null; try{ seen=await val('bdSeen/'+me.k); }catch(e){}
-    if(seen===ym) return; try{ await set(P('bdSeen/'+me.k), ym); }catch(e){}
-    showBdCard(me.name, dd); }catch(e){}
+  }catch(e){}
 }
 
 // ---- tuần đăng ký ----
