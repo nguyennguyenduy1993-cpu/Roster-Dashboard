@@ -63,7 +63,6 @@
   .mkd ul{ margin:2px 0 4px; padding-left:18px; } .mkd li{ margin:3px 0; } .mkd .mk-sub{ font-weight:700; margin:6px 0 2px; } .mkd .mk-p{ margin:2px 0; }
   .mkd .mk-common{ background:#f5f8fe; border:1px solid #c9daf5; border-radius:12px; padding:10px 10px 2px; margin-bottom:12px; } .mkd .mk-common .mk-sec{ background:#fff; }
   .mkd .mk-ch{ font-weight:800; color:var(--brand); margin-bottom:8px; } .mkd .mk-pick{ font-size:13.5px; margin-bottom:6px; }
-  table.ms td.num{ text-align:center; } table.ms td.miss{ color:var(--bad); font-weight:700; } table.ms tr.tot td{ background:#f3f5f9; }
   .mkd .mk-tabs{ display:flex; gap:6px; margin-bottom:10px; background:#e8f0fc; padding:4px; border-radius:12px; }
   .mkd .mk-tabs button{ flex:1 1 0; min-width:0; padding:8px 6px; font-size:13px; line-height:1.2; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; border-radius:9px; border:none; background:transparent; color:var(--brand); }
   .mkd .mk-tabs button.on{ background:var(--brand); color:#fff; box-shadow:0 2px 6px rgba(31,95,191,.35); }
@@ -998,53 +997,11 @@ async function renderOverview(){
       +keys.map(k=>{ const r=R[k]; return '<tr><td>'+k+'</td><td>'+String(staff[k].n||'').replace(/</g,'&lt;')+'</td>'+days.map(d=>cellOf(r&&r.days&&r.days[d])).join('')+'<td'+(r?'':' class="miss"')+'>'+(r&&r.at?fmtMoment(r.at).replace(' lúc',''):'Chưa đăng ký')+'</td><td>'+(r&&r.note?String(r.note).replace(/</g,'&lt;'):'')+'</td></tr>'; }).join('')
       +'</tbody></table></div></div>';
   }
-  if(keys.length) h+='<div class="card" data-wk="SUM" data-lk="" data-a="📊 Tổng hợp" data-s="Chuyên cần theo kỳ"><div id="msBox"><div class="mute">Đang tải…</div></div></div>';
   if(!keys.length) h='<div class="card mute">Chưa có danh sách nhân viên. Mở dashboard của rạp 1 lần để đẩy danh sách MSNV lên.</div>';
   box.innerHTML=h; weekTabs(box);
-  { const sb=box.querySelector('.wtabs button[data-wk="SUM"]'); if(sb){ const o=sb.onclick; sb.onclick=()=>{ o(); renderMonthSum(keys,staff); }; } if(box._tab==='SUM') renderMonthSum(keys,staff); }
   box.querySelectorAll('[data-force]').forEach(b=>b.onclick=async()=>{ const wk=b.dataset.force;
     if(!confirm('Mở đăng ký ngay cho tuần '+dmy(wk)+'? Tuần này sẽ tự khoá theo hạn chót '+fmtMoment(deadlineOf(wk))+'.')) return;
     b.disabled=true; try{ await set(P('forceOpen/'+wk), Date.now()); FORCE[wk]=Date.now(); const keep=box._tab; await renderOverview(); box._tab=keep; renderHeader(); }catch(e){ b.disabled=false; alert('Mở không được, thử lại.'); } });
-}
-// ---- Tổng hợp chuyên cần theo kỳ lương / cả năm ----
-let MS={mode:'m', ym:'', y:0, sort:'tot', dir:-1}; const REGC={};
-async function renderMonthSum(keys, staff){
-  const box=$('msBox'); if(!box) return;
-  const td=todayIso(); if(!MS.ym) MS.ym=payPeriod(td); if(!MS.y) MS.y=+MS.ym.slice(0,4);
-  let from,to,label;
-  if(MS.mode==='m'){ from=payShift(MS.ym,-1)+'-26'; to=MS.ym+'-25'; label='Kỳ T'+(+MS.ym.slice(5))+'/'+MS.ym.slice(0,4); }
-  else { from=(MS.y-1)+'-12-26'; to=MS.y+'-12-25'; label='Cả năm '+MS.y; }
-  const head='<div class="top" style="flex-wrap:wrap;gap:8px;"><h2 style="margin:0;">📊 Tổng hợp chuyên cần</h2><div class="row" style="gap:6px;">'
-    +'<div class="tabs"><button data-ms="m" class="'+(MS.mode==='m'?'on':'')+'">Theo kỳ lương</button><button data-ms="y" class="'+(MS.mode==='y'?'on':'')+'">Cả năm</button></div>'
-    +'<button data-ms="prev" style="padding:6px 12px;">‹</button><b style="min-width:110px;text-align:center;">'+label+'</b><button data-ms="next" style="padding:6px 12px;">›</button></div></div>'
-    +'<div class="mute" style="margin:4px 0 10px;">'+dmy(from)+' – '+dmy(to)+'</div>';
-  box.innerHTML=head+'<div class="mute">Đang tải dữ liệu đăng ký…</div>'; bindMs(keys,staff);
-  const wks=[]; for(let d=addDaysIso(from,-6); d<=to; d=addDaysIso(d,1)) if(wdOf(d)===5) wks.push(d);
-  await Promise.all(wks.filter(w=>!(w in REGC)).map(async w=>{ try{ REGC[w]=(await val('reg/'+w))||{}; }catch(e){ REGC[w]=null; } }));
-  const now=vnNow(); let err=wks.some(w=>REGC[w]===null);
-  const rows=keys.map(k=>{ const o={k, n:String(staff[k].n||''), tot:0, sa:0, to:0, all:0, off:0, miss:0, sent:0, wk:0};
-    wks.forEach(w=>{ const R=REGC[w]; if(!R || !Object.keys(R).length) return; const locked=!!LOCKED[w]||now>=deadlineOf(w), r=R[k];
-      const ds=[...Array(7)].map((_,i)=>addDaysIso(w,i)).filter(d=>d>=from && d<=to); if(!ds.length) return;
-      if(r){ o.sent++; o.wk++; ds.forEach(d=>{ const x=r.days && r.days[d]; if(!x) return;
-          if(x.t==='off') o.off++; else if(x.t==='all') o.all++; else if(x.t==='rng'){ const s0=String(x.s||''); if(s0>='05:00' && s0<'15:00') o.sa++; else o.to++; } }); }
-      else if(locked){ o.wk++; o.miss+=ds.length; } });
-    o.tot=o.sa+o.to+o.all; return o; });
-  const sk=MS.sort, dir=MS.dir; rows.sort((a,b)=>sk==='n'||sk==='k' ? dir*String(a[sk]).localeCompare(String(b[sk]),'vi') : dir*(a[sk]-b[sk]) || a.n.localeCompare(b.n,'vi'));
-  const C=[['k','MSNV'],['n','Nhân viên'],['tot','Tổng ca'],['sa','Ca sáng'],['to','Ca tối'],['all','Cả ngày'],['off','Off'],['miss','Miss ĐK'],['sent','Tuần đã gửi']];
-  const sum=k=>rows.reduce((a,r)=>a+r[k],0);
-  let h=head+(err?'<div class="msg bad" style="display:block;margin-bottom:8px;">Có tuần tải không được, số liệu có thể thiếu. Bấm lại để tải.</div>':'')
-    +'<div class="scroll"><table class="ov ms"><thead><tr>'+C.map(([k,l])=>'<th data-sk="'+k+'" style="cursor:pointer;white-space:nowrap;">'+l+(sk===k?(dir>0?' ▲':' ▼'):'')+'</th>').join('')+'</tr></thead><tbody>'
-    +rows.map(r=>'<tr><td>'+r.k+'</td><td>'+escH(r.n)+'</td><td class="num"><b>'+r.tot+'</b></td><td class="num">'+r.sa+'</td><td class="num">'+r.to+'</td><td class="num">'+r.all+'</td><td class="num">'+r.off+'</td><td class="num'+(r.miss?' miss':'')+'">'+r.miss+'</td><td class="num">'+r.sent+'/'+r.wk+'</td></tr>').join('')
-    +'<tr class="tot"><td></td><td><b>Tổng ('+rows.length+' NV)</b></td>'+['tot','sa','to','all','off','miss'].map(k=>'<td class="num"><b>'+sum(k)+'</b></td>').join('')+'<td class="num"><b>'+sum('sent')+'/'+sum('wk')+'</b></td></tr>'
-    +'</tbody></table></div>'
-    +'<div class="mute" style="font-size:12px;margin-top:8px;line-height:1.6;">Tổng ca = Ca sáng + Ca tối + Cả ngày (không tính Off và Miss ĐK). Khung giờ bắt đầu từ 05:00 đến trước 15:00 tính là ca sáng, còn lại là ca tối. Miss ĐK = số ngày thuộc tuần đã khoá mà bạn chưa gửi đăng ký. Tuần đã gửi = số tuần có gửi / số tuần đã khoá hoặc đã gửi trong kỳ. Tuần không có ai gửi đăng ký (ví dụ trước khi rạp dùng link) không được tính. Chỉ tính nhân viên đang có trong danh sách của rạp.</div>';
-  box.innerHTML=h; bindMs(keys,staff);
-}
-function bindMs(keys,staff){ const box=$('msBox'); if(!box) return;
-  box.querySelectorAll('[data-ms]').forEach(b=>b.onclick=()=>{ const a=b.dataset.ms;
-    if(a==='m'||a==='y') MS.mode=a; else if(MS.mode==='m') MS.ym=payShift(MS.ym, a==='prev'?-1:1); else MS.y+=(a==='prev'?-1:1);
-    renderMonthSum(keys,staff); });
-  box.querySelectorAll('[data-sk]').forEach(th=>th.onclick=()=>{ const k=th.dataset.sk; if(MS.sort===k) MS.dir=-MS.dir; else { MS.sort=k; MS.dir=(k==='n'||k==='k')?1:-1; } renderMonthSum(keys,staff); });
 }
 function setTab(t){ if(t==='Pv'){ startDemo(); return; } ['Ov','Cfg','Sc','Vp','Pv'].forEach(x=>show('tab'+x, x===t)); document.querySelectorAll('#vAdmin .tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===t));
   if(t==='Ov') renderOverview(); if(t==='Cfg') fillAdmin(); if(t==='Vp'){ VP_YR=0; setVpSub('Main'); renderVpAdmin(); } if(t==='Sc') loadScAdmin(); if(t==='Pv') renderWeeks($('pvWeeks'), {k:'0000', name:'Nhân viên mẫu'}, true); }
