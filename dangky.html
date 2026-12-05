@@ -616,6 +616,7 @@ async function startDemo(){
   $('staffName').textContent=me.name+' · MSNV '+me.k+' (mẫu)';
   BC={}; BC_YM=''; SCH_TAB='';
   setStaffTab('Reg'); SCHED=null; await renderWeeks($('weeks'), me, true); loadVpStaff(); await loadMkt(); await mkIntro(); await checkSchedNotice(); setStaffTab('Sch');
+  (async()=>{ const busy=()=>document.getElementById('mktPop')||document.getElementById('mktDetail')||document.getElementById('noticePop'); while(DEMO && busy()) await new Promise(r=>setTimeout(r,400)); if(DEMO) showBdCard('Nhân viên mẫu', todayIso().slice(8,10)+'/'+todayIso().slice(5,7)); })();
   show('bdAgain', true); $('btnBdAgain').onclick=()=>showBdCard('Nhân viên mẫu', todayIso().slice(8,10)+'/'+todayIso().slice(5,7));
   window.scrollTo({top:0});
 }
