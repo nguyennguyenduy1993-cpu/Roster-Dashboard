@@ -399,9 +399,9 @@ async function openStaff(){
   setStaffTab('Reg'); SCHED=null;
   await renderWeeks();
   loadVpStaff();
-  checkBirthday();
   await loadMkt(); await mkIntro();
   await checkSchedNotice();
+  checkBirthday();
   if(SCHED && Object.values(SCHED).some(s=>s && s.d && s.t>=todayIso())) setStaffTab('Sch');
   startPoll();
 }
@@ -919,6 +919,20 @@ async function checkBirthday(){
   try{ const dob=await val('dob/'+me.k); if(!/^\d{4}-\d{2}-\d{2}$/.test(String(dob||''))) return;
     const t=vnParts(vnNow()); if(Number(dob.slice(5,7))!==t.m+1) return;
     const dd=dob.slice(8,10)+'/'+dob.slice(5,7); show('bdAgain',true); $('btnBdAgain').onclick=()=>showBdCard(me.name, dd);
+    if(DEMO) return;
+    // Tự hiện thiệp 2 lần: lần đăng nhập đầu tiên trong tháng sinh nhật và lần đăng nhập đầu tiên đúng ngày sinh nhật
+    const td=todayIso(), ym=td.slice(0,7), isDay=td.slice(5)===dob.slice(5);
+    let seen=null; try{ seen=await val('bdSeen/'+me.k); }catch(e){}
+    if(typeof seen==='string') seen={m:seen}; seen=seen||{};
+    let showNow=false;
+    if(isDay && seen.d!==td){ seen.d=td; seen.m=ym; showNow=true; }
+    else if(seen.m!==ym){ seen.m=ym; showNow=true; }
+    if(!showNow) return;
+    try{ await set(P('bdSeen/'+me.k), seen); }catch(e){}
+    // chờ poster MKT và thông báo đóng xong rồi mới hiện thiệp
+    const busy=()=>document.getElementById('mktPop')||document.getElementById('mktDetail')||document.getElementById('noticePop');
+    while(busy()) await new Promise(r=>setTimeout(r,400));
+    if(me) showBdCard(me.name, dd);
   }catch(e){}
 }
 
