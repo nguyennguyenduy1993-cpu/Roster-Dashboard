@@ -338,6 +338,7 @@ function windowInfo(){ const now=vnNow(); const t=vnParts(now); const today=isoO
   let nextOpen=null; for(let k=0;k<=8;k++){ const c=addDaysIso(today,k); if(wdOf(c)===Number(CFG.od)){ const p=isoParts(c); const ms=vnMs(p.y,p.m,p.d,CFG.ot); if(ms>now){ nextOpen=ms; break; } } }
   return {inWin, close, nextOpen};
 }
+let MKT_PRE=null;
 const keyOf=raw=>{ const s=String(raw||'').trim(); if(!s) return ''; if(!/^\d+$/.test(s)) return s.toUpperCase().replace(/[.#$\[\]\/]/g,''); const l4=s.length>4?s.slice(-4):s; return l4.padStart(4,'0'); };
 async function sha(s){ const b=await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
 const P=p=>BASE+p;
@@ -395,14 +396,14 @@ async function doLogin(){
   $('btnLogin').disabled=true;
   try{
     if(!(await ensureReady())) return;
-    await refreshCfg();
-    const acct=raw.toUpperCase(); const ah=(await val('cfg/ah'))||{};
+    const acct=raw.toUpperCase(), k=keyOf(raw);
+    MKT_PRE=rest('cinemas/'+slug+'/mkt').catch(()=>undefined);
+    const [,ah0,st0,fl0]=await Promise.all([refreshCfg(), val('cfg/ah'), val('staff/'+k).catch(()=>null), val('fails/'+k).catch(()=>0)]); const ah=ah0||{};
     if(ah[acct]){ if(await sha(slug+'|admin|'+acct+'|'+pwd)!==ah[acct]){ msg('loginMsg','Sai mật khẩu.'); return; }
       saveRemember(raw,pwd); if(!$('chkRemember').checked) $('inPwd').value=''; resetZoom(); await openAdmin(acct); return; }
-    const k=keyOf(raw);
-    const st=await val('staff/'+k);
+    const st=st0;
     if(!st){ msg('loginMsg','Không đăng nhập được: MSNV không có trong danh sách nhân viên đang làm việc của rạp (tài khoản của nhân viên đã nghỉ việc sẽ bị đóng). Liên hệ quản lý nếu có nhầm lẫn.'); return; }
-    const fails=Number(await val('fails/'+k))||0;
+    const fails=Number(fl0)||0;
     if(fails>=3){ msg('loginMsg','Tài khoản đã bị khoá do nhập sai 3 lần. Liên hệ quản lý rạp để mở lại.'); return; }
     const h=await sha(slug+'|'+k+'|'+pwd);
     if(h!==st.h){ const f=fails+1; await set(P('fails/'+k), f); msg('loginMsg', f>=3?'Sai mật khẩu 3 lần – tài khoản đã bị khoá. Liên hệ quản lý rạp.':'Sai mật khẩu. Còn '+(3-f)+' lần thử.'); return; }
@@ -417,11 +418,12 @@ async function openStaff(){
   document.body.classList.add('wide');
   show('vLogin',false); show('vStaff',true); show('btnLogout',true); renderHeader();
   $('staffName').textContent=me.name+' · MSNV '+me.k;
-  LOCKED=(await val('lockedWeeks'))||{}; FORCE=(await val('forceOpen'))||{};
-  setStaffTab('Reg'); SCHED=null;
-  await renderWeeks();
+  const mkP=loadMkt();
+  const wkP=(async()=>{ const [lw,fo]=await Promise.all([val('lockedWeeks'),val('forceOpen')]); LOCKED=lw||{}; FORCE=fo||{};
+    setStaffTab('Reg'); SCHED=null; await renderWeeks(); })();
   loadVpStaff();
-  await loadMkt(); loadFilms(); await mkIntro();
+  await mkP; loadFilms(); await mkIntro();
+  await wkP;
   await checkBirthday();
   await checkSchedNotice();
   if(SCHED && Object.values(SCHED).some(s=>s && s.d && s.t>=todayIso())) setStaffTab('Sch');
@@ -469,7 +471,7 @@ function updMkBadge(){ const b=$('mktBadge'); if(!b) return; const n=MKT.length,
 const mkStTxt=p=>p.f<=todayIso()?'Đang diễn ra':'Sắp diễn ra · từ '+dmyIso(p.f).slice(0,5);
 const mkPill=p=>'<span class="pill '+(p.f<=todayIso()?'open':'wait')+'">'+mkStTxt(p)+'</span>';
 async function loadMkt(){
-  let v; try{ v=(await rest('cinemas/'+slug+'/mkt'))||{}; }catch(e){ v=DEMO?{}:null; } if(v===null) return MKT;
+  let v; try{ const pre=MKT_PRE; MKT_PRE=null; let r=pre?await pre:undefined; if(r===undefined) r=await rest('cinemas/'+slug+'/mkt'); v=r||{}; }catch(e){ v=DEMO?{}:null; } if(v===null) return MKT;
   const td=todayIso(), lim=addDaysIso(td,7);
   MKT=Object.entries(v).filter(([id,p])=>p && p.f && p.t && p.t>=td && p.f<=lim && (p.s||[]).some(x=>x && x.on!==false))
     .map(([id,p])=>({...p,id})).sort((a,b)=>a.f.localeCompare(b.f)||String(a.n||'').localeCompare(String(b.n||'')));
@@ -534,12 +536,12 @@ function mkDetail(p){ return new Promise(async res=>{
 // Popup poster khi đăng nhập: phải lướt hết mới đóng được
 function mkIntro(){ return new Promise(async res=>{
   if(!MKT.length){ res(); return; }
-  const L=MKT.slice(), n=L.length, imgs=await Promise.all(L.map(p=>mkImg(p)));
+  const L=MKT.slice(), n=L.length, imgs=L.map(()=>'');
   let i=0, maxSeen=0;
   const ov=document.createElement('div'); ov.id='mktPop';
   ov.innerHTML='<div class="mk-head"><b>📣 Chương trình đang chạy</b><span data-cnt></span></div>'
    +'<div class="mk-view"><div class="mk-track">'+L.map((p,k)=>'<div class="mk-slide">'
-      +(imgs[k]?'<img data-open="'+k+'" src="'+imgs[k]+'" alt="">':'<div class="mk-txt" data-open="'+k+'"><div style="font-size:12px;letter-spacing:.08em;opacity:.8;margin-bottom:10px;">📣 CHƯƠNG TRÌNH MKT</div><div style="font-size:22px;font-weight:800;line-height:1.3;">'+mkEsc(p.n)+'</div><div style="margin-top:14px;font-size:14px;">'+dmyIso(p.f)+' – '+dmyIso(p.t)+'</div></div>')
+      +(imgs[k]?'<img data-open="'+k+'" src="'+imgs[k]+'" alt="">':'<div class="mk-txt" data-open="'+k+'"><div style="font-size:12px;letter-spacing:.08em;opacity:.8;margin-bottom:10px;">📣 CHƯƠNG TRÌNH MKT</div><div style="font-size:22px;font-weight:800;line-height:1.3;">'+mkEsc(p.n)+'</div><div style="margin-top:14px;font-size:14px;">'+dmyIso(p.f)+' – '+dmyIso(p.t)+'</div>'+(p.iv?'<div data-ld style="margin-top:18px;font-size:12px;opacity:.75;">Đang tải poster…</div>':'')+'</div>')
       +'<div class="mk-cap"><b>'+mkEsc(p.n)+'</b><br><span>'+mkStTxt(p)+' · Chạm vào hình để xem chi tiết</span></div></div>').join('')+'</div>'
    +'<button data-prev class="mk-nav" style="left:8px;">‹</button><button data-next class="mk-nav" style="right:8px;">›</button></div>'
    +'<div class="mk-foot"><div class="mk-dots">'+L.map(()=>'<span></span>').join('')+'</div><div data-hint class="mk-hint">Lướt để xem tiếp ›</div><button data-close class="pri hide">Đã xem hết · Đóng</button></div>';
@@ -555,7 +557,9 @@ function mkIntro(){ return new Promise(async res=>{
   view.addEventListener('touchmove',e=>{ if(x0===null) return; dx=e.touches[0].clientX-x0; if(Math.abs(dx)>8 && Math.abs(dx)>Math.abs(e.touches[0].clientY-y0)){ moved=true; tr.style.transform='translateX(calc('+(-i*100)+'% + '+dx+'px))'; } },{passive:true});
   view.addEventListener('touchend',()=>{ if(x0===null) return; x0=null; if(moved && dx<-40) go(i+1); else if(moved && dx>40) go(i-1); else go(i); setTimeout(()=>{ moved=false; },50); });
   ov.querySelector('[data-prev]').onclick=()=>go(i-1); ov.querySelector('[data-next]').onclick=()=>go(i+1);
-  ov.querySelectorAll('[data-open]').forEach(el=>el.onclick=async()=>{ if(moved) return; await mkDetail(L[+el.dataset.open]); });
+  tr.addEventListener('click',async e=>{ const el=e.target.closest('[data-open]'); if(!el || moved) return; await mkDetail(L[+el.dataset.open]); });
+  L.forEach((p,k)=>{ if(!p.iv) return; mkImg(p).then(d=>{ const sl=tr.children[k]; if(!sl) return; const t=sl.querySelector('.mk-txt');
+    if(d && t){ const im=document.createElement('img'); im.dataset.open=k; im.alt=''; im.src=d; t.replaceWith(im); } else if(t){ const l=t.querySelector('[data-ld]'); if(l) l.remove(); } }).catch(()=>{}); });
   const onKey=e=>{ if(document.getElementById('mktDetail')) return; if(e.key==='ArrowRight') go(i+1); else if(e.key==='ArrowLeft') go(i-1); };
   document.addEventListener('keydown',onKey);
   ov.querySelector('[data-close]').onclick=()=>{ document.removeEventListener('keydown',onKey); ov.remove(); document.body.style.overflow=''; res(); };
