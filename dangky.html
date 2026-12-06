@@ -18,6 +18,8 @@
   h2{ font-size:15px; margin:0 0 10px; font-weight:800; }
   .mute{ color:var(--mute); font-size:12.5px; }
   label.f{ display:block; font-size:12.5px; font-weight:600; margin:10px 0 4px; }
+  button,a,label,input,select,.mk-item{ touch-action:manipulation; }
+  @media (max-width:820px){ #vLogin input{ font-size:16px; } }
   input,select,textarea{ font:inherit; width:100%; border:1px solid var(--line); border-radius:9px; padding:10px 11px; background:#fff; color:var(--ink); }
   textarea{ min-height:70px; resize:vertical; }
   button{ font:inherit; font-weight:700; border-radius:9px; border:1px solid var(--line); background:#fff; padding:10px 14px; cursor:pointer; color:var(--ink); }
@@ -370,6 +372,8 @@ function renderHeader(){
 
 let READY=null;
 const RK='dk-remember-'+slug;
+function resetZoom(){ try{ if(document.activeElement && document.activeElement.blur) document.activeElement.blur(); const m=document.querySelector('meta[name=viewport]'); if(!m) return; const c='width=device-width, initial-scale=1';
+  m.setAttribute('content',c+', maximum-scale=1'); setTimeout(()=>m.setAttribute('content',c),400); window.scrollTo(0,0); }catch(e){} }
 function loadRemember(){ try{ const r=JSON.parse(localStorage.getItem(RK)||'null'); if(r&&r.c){ $('inCode').value=r.c; $('inPwd').value=r.p||''; $('chkRemember').checked=true; try{ pwdMode(); }catch(e){} } else $('chkRemember').checked=false; }catch(e){} }
 function saveRemember(c,p){ try{ if($('chkRemember').checked) localStorage.setItem(RK,JSON.stringify({c,p})); else localStorage.removeItem(RK); }catch(e){} }
 async function boot(){
@@ -394,7 +398,7 @@ async function doLogin(){
     await refreshCfg();
     const acct=raw.toUpperCase(); const ah=(await val('cfg/ah'))||{};
     if(ah[acct]){ if(await sha(slug+'|admin|'+acct+'|'+pwd)!==ah[acct]){ msg('loginMsg','Sai mật khẩu.'); return; }
-      saveRemember(raw,pwd); $('inPwd').value=''; await openAdmin(acct); return; }
+      saveRemember(raw,pwd); if(!$('chkRemember').checked) $('inPwd').value=''; resetZoom(); await openAdmin(acct); return; }
     const k=keyOf(raw);
     const st=await val('staff/'+k);
     if(!st){ msg('loginMsg','Không đăng nhập được: MSNV không có trong danh sách nhân viên đang làm việc của rạp (tài khoản của nhân viên đã nghỉ việc sẽ bị đóng). Liên hệ quản lý nếu có nhầm lẫn.'); return; }
@@ -404,7 +408,7 @@ async function doLogin(){
     if(h!==st.h){ const f=fails+1; await set(P('fails/'+k), f); msg('loginMsg', f>=3?'Sai mật khẩu 3 lần – tài khoản đã bị khoá. Liên hệ quản lý rạp.':'Sai mật khẩu. Còn '+(3-f)+' lần thử.'); return; }
     if(fails) await set(P('fails/'+k), null);
     me={k, name:st.n, hasDob:!!st.d};
-    saveRemember(raw,pwd); $('inPwd').value='';
+    saveRemember(raw,pwd); if(!$('chkRemember').checked) $('inPwd').value=''; resetZoom();
     await openStaff();
   }catch(e){ msg('loginMsg','Lỗi kết nối, thử lại.'); }
   finally{ $('btnLogin').disabled=false; }
@@ -1125,6 +1129,8 @@ $('inPwd').addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
 
 function pwdMode(){ const c=$('inCode').value.trim(), mgr=/[^0-9]/.test(c), p=$('inPwd'); p.setAttribute('inputmode', mgr?'text':'numeric'); p.setAttribute('autocapitalize','off'); p.placeholder=mgr?'Mật khẩu quản lý':'Ngày sinh ddmmyyyy (chưa cập nhật: 123456)'; }
 $('inCode').addEventListener('input',pwdMode); setTimeout(pwdMode,0);
+function refillPwd(){ try{ const r=JSON.parse(localStorage.getItem(RK)||'null'); if(r&&r.c&&r.p&&!$('inPwd').value&&(!$('inCode').value||$('inCode').value===r.c)) loadRemember(); }catch(e){} }
+setTimeout(refillPwd,600); window.addEventListener('pageshow',refillPwd);
 $('btnLogout').onclick=()=>{ clearInterval(POLL); const np=document.getElementById('noticePop'); if(np) np.remove(); DEMO=false; show('demoBar',false); show('schBanner',false); me=null; admin=false; document.body.classList.remove('wide'); ['vStaff','vAdmin','btnLogout','noticeBox','bdAgain'].forEach(x=>show(x,false)); $('schAll').innerHTML=''; $('schMe').innerHTML=''; BC={}; SCHED=null; ADMIN_ACCT=''; VP_ALL={}; VP_ME={}; $('stabVp').innerHTML=''; $('vpList').innerHTML=''; vpResetForm(); show('vLogin',true); $('inCode').value=''; $('inPwd').value=''; loadRemember(); ['tabOv','pvWeeks','weeks'].forEach(x=>$(x).innerHTML=''); };
 document.querySelectorAll('#vAdmin .tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 document.querySelectorAll('#staffTabs button').forEach(b=>b.onclick=()=>setStaffTab(b.dataset.stab));
