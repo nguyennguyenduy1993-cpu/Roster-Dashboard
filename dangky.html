@@ -623,6 +623,8 @@ const payShift=(ym,k)=>{ let Y=+ym.slice(0,4), M=+ym.slice(5,7)+k; while(M<1){M+
 const vnd=n=>Math.round(n||0).toLocaleString('vi-VN')+'đ';
 const hm=m=>Math.floor((m||0)/60)+':'+String(Math.round((m||0)%60)).padStart(2,'0');
 function setSchSub(s){ show('schAll', s==='All'); show('schMe', s==='Me'); show('stabReg', s==='Reg'); show('stabVp', s==='Vp'); document.querySelectorAll('#schTabs button').forEach(b=>b.classList.toggle('on', b.dataset.sub===s)); if(s==='Me') loadBc(); if(s==='Vp') renderVpStaff(); }
+function goSch(){ setStaffTab('Sch'); const to=()=>{ const el=$('staffTabs'); if(el) window.scrollTo({top:Math.max(0,el.getBoundingClientRect().top+window.scrollY-8),behavior:'smooth'}); };
+  requestAnimationFrame(to); setTimeout(to,450); }
 async function loadSched(){
   $('schAll').innerHTML='<div class="card"><div class="mute">Đang tải lịch…</div></div>';
   if(DEMO){ SCHED=demoSched(); renderSched(); return; }
@@ -727,7 +729,7 @@ function schPending(){ const td=todayIso(), seen=schSeenGet(); return Object.ent
 function markSchSeen(){ const seen=schSeenGet(), td=todayIso(); Object.keys(seen).forEach(id=>{ if(id.slice(11)<td) delete seen[id]; });
   Object.entries(SCHED||{}).forEach(([id,s])=>{ if(s && s.d) seen[id]={at:s.at, sig:myRowSig({...s})}; }); schSeenSet(seen); updSchBadge(); }
 function updSchBadge(){ const b=$('schBadge'); if(!b) return; const P0=SCHED?schPending():[]; const n=P0.length; b.textContent=n; b.classList.toggle('hide', !n);
-  show('schBanner', !!n); if(n){ const mine=P0.some(s=>s.mine&&!s.isNew); $('schBannerTxt').innerHTML='🔔 <b>'+(P0.some(s=>s.isNew)?'Có lịch làm mới':'Lịch làm vừa được cập nhật')+'</b>: '+P0.map(s=>'Roster '+dmyIso(s.f).slice(0,5)+' – '+dmyIso(s.t).slice(0,5)).join(', ')+(mine?' · <b style="color:var(--bad);">ca của bạn có thay đổi</b>':''); $('btnSchBanner').onclick=()=>{ setStaffTab('Sch'); window.scrollTo({top:0}); }; } }
+  show('schBanner', !!n); if(n){ const mine=P0.some(s=>s.mine&&!s.isNew); $('schBannerTxt').innerHTML='🔔 <b>'+(P0.some(s=>s.isNew)?'Có lịch làm mới':'Lịch làm vừa được cập nhật')+'</b>: '+P0.map(s=>'Roster '+dmyIso(s.f).slice(0,5)+' – '+dmyIso(s.t).slice(0,5)).join(', ')+(mine?' · <b style="color:var(--bad);">ca của bạn có thay đổi</b>':''); $('btnSchBanner').onclick=goSch; } }
 async function refreshCfg(){ try{ const [cfg,force]=await Promise.all([val('cfg'), val('forceOpen')]); const old=JSON.stringify([CFG.notice,CFG.attn,CFG.attnAt,CFG.od,CFG.ot,CFG.cd,CFG.ct]);
   CFG={...DEF_CFG, ...(cfg||{})}; FORCE=force||{}; if(old!==JSON.stringify([CFG.notice,CFG.attn,CFG.attnAt,CFG.od,CFG.ot,CFG.cd,CFG.ct])) renderHeader(); return true; }catch(e){ return false; } }
 const ATK=()=>'dk-attnseen-'+slug+'-'+(me&&me.k);
@@ -749,7 +751,7 @@ async function checkSchedNotice(){
   document.body.appendChild(ov);
   if(attnNew) renderNotice(at, ov.querySelector('#popAttn'), 'attn');
   const done=()=>{ if(attnNew){ try{ localStorage.setItem(ATK(), String(CFG.attnAt)); }catch(e){} } ov.remove(); };
-  const go=ov.querySelector('[data-go]'); if(go) go.onclick=()=>{ done(); setStaffTab('Sch'); window.scrollTo({top:0}); };
+  const go=ov.querySelector('[data-go]'); if(go) go.onclick=()=>{ done(); goSch(); };
   ov.querySelector('[data-later]').onclick=done;
 }
 // cập nhật khi quay lại trang / mỗi 2 phút
