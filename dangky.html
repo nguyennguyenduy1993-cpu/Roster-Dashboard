@@ -531,10 +531,16 @@ function mkDetail(p){ return new Promise(async res=>{
       try{ d=(await rest('cinemas/'+slug+'/mktVid/'+p.id+'/'+c.v))||''; }catch(e){ d=''; }
       if(!d){ b.disabled=false; b.textContent='Không tải được clip. Bấm để thử lại'; return; }
       bx.innerHTML='<video src="'+d+'" controls playsinline autoplay class="mk-vid"></video>'; }; });
-    ov.querySelector('[data-back]').onclick=done; ov.querySelector('[data-back2]').onclick=done; };
+    fastTap(ov.querySelector('[data-back]'),done); fastTap(ov.querySelector('[data-back2]'),done); };
   draw(); document.body.appendChild(ov); ov.scrollTop=0;
 }); }
 // Popup poster khi đăng nhập: phải lướt hết mới đóng được
+function fastTap(el,fn){ if(!el) return; let sx=0, sy=0, ok=false, last=0;
+
+  el.addEventListener('touchstart',e=>{ const p=e.touches[0]; sx=p.clientX; sy=p.clientY; ok=true; },{passive:true});
+  el.addEventListener('touchmove',e=>{ const p=e.touches[0]; if(Math.abs(p.clientX-sx)>10||Math.abs(p.clientY-sy)>10) ok=false; },{passive:true});
+  el.addEventListener('touchend',e=>{ if(!ok) return; ok=false; e.preventDefault(); last=Date.now(); fn(e); });
+  el.addEventListener('click',e=>{ if(Date.now()-last<700) return; fn(e); }); }
 function mkIntro(){ return new Promise(async res=>{
   if(!MKT.length){ res(); return; }
   const L=MKT.slice(), n=L.length, imgs=L.map(()=>'');
@@ -557,13 +563,13 @@ function mkIntro(){ return new Promise(async res=>{
   view.addEventListener('touchstart',e=>{ x0=e.touches[0].clientX; y0=e.touches[0].clientY; dx=0; moved=false; tr.style.transition='none'; },{passive:true});
   view.addEventListener('touchmove',e=>{ if(x0===null) return; dx=e.touches[0].clientX-x0; if(Math.abs(dx)>8 && Math.abs(dx)>Math.abs(e.touches[0].clientY-y0)){ moved=true; tr.style.transform='translateX(calc('+(-i*100)+'% + '+dx+'px))'; } },{passive:true});
   view.addEventListener('touchend',()=>{ if(x0===null) return; x0=null; if(moved && dx<-40) go(i+1); else if(moved && dx>40) go(i-1); else go(i); setTimeout(()=>{ moved=false; },50); });
-  ov.querySelector('[data-prev]').onclick=()=>go(i-1); ov.querySelector('[data-next]').onclick=()=>go(i+1);
+  fastTap(ov.querySelector('[data-prev]'),()=>go(i-1)); fastTap(ov.querySelector('[data-next]'),()=>go(i+1));
   tr.addEventListener('click',async e=>{ const el=e.target.closest('[data-open]'); if(!el || moved) return; await mkDetail(L[+el.dataset.open]); });
   L.forEach((p,k)=>{ if(!p.iv) return; mkImg(p).then(d=>{ const sl=tr.children[k]; if(!sl) return; const t=sl.querySelector('.mk-txt');
     if(d && t){ const im=document.createElement('img'); im.dataset.open=k; im.alt=''; im.src=d; t.replaceWith(im); } else if(t){ const l=t.querySelector('[data-ld]'); if(l) l.remove(); } }).catch(()=>{}); });
   const onKey=e=>{ if(document.getElementById('mktDetail')) return; if(e.key==='ArrowRight') go(i+1); else if(e.key==='ArrowLeft') go(i-1); };
   document.addEventListener('keydown',onKey);
-  ov.querySelector('[data-close]').onclick=()=>{ document.removeEventListener('keydown',onKey); ov.remove(); document.body.style.overflow=''; res(); };
+  fastTap(ov.querySelector('[data-close]'),()=>{ if(!ov.isConnected) return; document.removeEventListener('keydown',onKey); ov.remove(); document.body.style.overflow=''; res(); });
   go(0);
 }); }
 async function renderMktTab(){
