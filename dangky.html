@@ -279,7 +279,7 @@
     <div id="tabFilmA" class="hide"></div>
     <div id="tabCfg" class="card hide">
       <h2>Khung đăng ký hàng tuần</h2>
-      <div class="mute">Nhân viên chỉ gửi được đăng ký trong khung mở. Đến giờ khoá, tuần gần nhất bị khoá; tuần sau vẫn mở. Cần cho nhân viên gửi bổ sung thì vào <b>Lịch làm → Lịch đăng ký</b>, bấm <b>🔓 Mở lại đăng ký</b> ở tuần đó và chọn giờ khoá lại. Tuần làm việc tính từ Thứ 6 đến Thứ 5. Tuần chưa tới giờ mở thì bấm <b>Mở lịch tuần này</b> ở tab Lịch đăng ký.</div>
+      <div class="mute">Nhân viên chỉ gửi được đăng ký trong khung mở. Đến giờ khoá, tuần gần nhất tự khoá; tuần sau vẫn mở. Đổi giờ khoá thì các tuần tự tính lại theo giờ mới. Cần cho nhân viên gửi bổ sung thì vào <b>Lịch làm → Lịch đăng ký</b>, bấm <b>🔓 Mở lại đăng ký</b> ở tuần đó và chọn giờ khoá lại. Tuần làm việc tính từ Thứ 6 đến Thứ 5. Tuần chưa tới giờ mở thì bấm <b>Mở lịch tuần này</b> ở tab Lịch đăng ký.</div>
       <label class="f">Mở đăng ký từ</label>
       <div class="row"><select id="odSel" style="flex:1;"></select><select id="otSel" style="flex:1;"></select></div>
       <label class="f">Khoá đăng ký lúc</label>
@@ -343,7 +343,11 @@ const fmtMoment=ms=>{ const d=new Date(ms+OFF); return WD[d.getUTCDay()]+' '+Str
 function upcomingWeeks(){ const t=vnParts(vnNow()); const iso=isoOf(t.y,t.m,t.d); const now=vnNow(); const fr=[]; for(let i=-13;i<=28;i++){ const c=addDaysIso(iso,i); if(wdOf(c)===5) fr.push(c); } const lockedW=fr.filter(w=>now>=deadlineOf(w)).slice(-1); const openW=fr.filter(w=>now<deadlineOf(w)).slice(0,2); return [...lockedW,...openW]; }
 function wkState(wk,now){ now=now||vnNow(); const dl=deadlineOf(wk), ro=+(REOPEN&&REOPEN[wk]||0);
   if(ro>now) return {locked:false, open:true, dl:ro, reopened:true};
-  const locked=!!LOCKED[wk]||now>=dl; return {locked, open:!locked && (windowInfo().inWin || !!FORCE[wk]), dl, reopened:false}; }
+  const lk=+(LOCKED[wk]||0); const locked=now>=dl || (lk>0 && lk>=dl); return {locked, open:!locked && (windowInfo().inWin || !!FORCE[wk]), dl, reopened:false}; }
+function wkTimeTxt(wk,ws){ if(ws.reopened) return 'Quản lý mở lại · khoá lúc <b>'+fmtMoment(ws.dl)+'</b>';
+  if(ws.locked) return 'Đã khoá lúc <b>'+fmtMoment(ws.dl)+'</b>';
+  if(ws.open) return 'Đang mở · khoá lúc <b>'+fmtMoment(ws.dl)+'</b>';
+  const w=windowInfo(); return 'Mở lúc <b>'+(w.nextOpen?fmtMoment(w.nextOpen):'—')+'</b> · khoá lúc <b>'+fmtMoment(ws.dl)+'</b>'; }
 function deadlineOf(weekIso){ for(let k=1;k<=7;k++){ const c=addDaysIso(weekIso,-k); if(wdOf(c)===Number(CFG.cd)){ const p=isoParts(c); return vnMs(p.y,p.m,p.d,CFG.ct); } } return 0; }
 function windowInfo(){ const now=vnNow(); const t=vnParts(now); const today=isoOf(t.y,t.m,t.d); let open=null;
   for(let k=0;k<=7;k++){ const c=addDaysIso(today,-k); if(wdOf(c)===Number(CFG.od)){ const p=isoParts(c); const ms=vnMs(p.y,p.m,p.d,CFG.ot); if(ms<=now){ open=ms; break; } } }
@@ -383,7 +387,7 @@ function renderHeader(){
   if(at){ renderNotice(at, $('attnText'), 'attn'); $('attnAt').textContent=CFG.attnAt?'Cập nhật '+fmtMoment(CFG.attnAt):''; }
   const w=windowInfo();
   { const rw=upcomingWeeks().find(wk=>+(REOPEN[wk]||0)>vnNow()); if(rw){ $('windowText').innerHTML='<span class="pill open">Mở lại đăng ký</span> &nbsp;Tuần '+dmy(rw).slice(0,5)+' sẽ khóa vào '+fmtMoment(REOPEN[rw]); return; } }
-  if(!w.inWin){ const fw=upcomingWeeks().find(wk=>FORCE[wk] && !LOCKED[wk] && vnNow()<deadlineOf(wk)); if(fw){ $('windowText').innerHTML='<span class="pill open">Đang mở đăng ký</span> &nbsp;Tuần '+dmy(fw).slice(0,5)+' sẽ khóa vào '+fmtMoment(deadlineOf(fw)); return; } }
+  if(!w.inWin){ const fw=upcomingWeeks().find(wk=>FORCE[wk] && vnNow()<deadlineOf(wk)); if(fw){ $('windowText').innerHTML='<span class="pill open">Đang mở đăng ký</span> &nbsp;Tuần '+dmy(fw).slice(0,5)+' sẽ khóa vào '+fmtMoment(deadlineOf(fw)); return; } }
   $('windowText').innerHTML = w.inWin ? '<span class="pill open">Đang mở đăng ký</span> &nbsp;Sẽ khóa vào '+fmtMoment(w.close)
     : '<span class="pill lock">Ngoài giờ đăng ký</span> &nbsp;'+(w.nextOpen?'Mở lại '+fmtMoment(w.nextOpen):'');
 }
@@ -1102,7 +1106,7 @@ async function renderWeeks(box, ctx, preview){
   const w=windowInfo(), now=vnNow();
   for(const wk of upcomingWeeks()){
     const dl=deadlineOf(wk);
-    if(!preview && now>=dl && !LOCKED[wk]){ try{ await set(P('lockedWeeks/'+wk), now); LOCKED[wk]=now; }catch(e){} }
+    if(!preview && now>=dl && !(+(LOCKED[wk]||0)>=dl)){ try{ await set(P('lockedWeeks/'+wk), now); LOCKED[wk]=now; }catch(e){} }
     const ws=wkState(wk,now); const locked=ws.locked, isOpen=ws.open, dlE=ws.dl;
     const editable=preview ? true : isOpen;
     const reg=preview?null:((await val('reg/'+wk+'/'+ctx.k))||null);
@@ -1111,7 +1115,7 @@ async function renderWeeks(box, ctx, preview){
     const card=document.createElement('div'); card.className='card'; card.dataset.wk=wk; card.dataset.lk=locked?'1':''; card.dataset.a=dmy(days[0]).slice(0,5)+' – '+dmy(days[6]).slice(0,5); card.dataset.s=locked?'Đã khoá':(ws.reopened?'Mở lại':(isOpen?'Đang mở':'Chưa mở'));
     const status = '<span style="white-space:nowrap;">'+(preview?'<span class="pill open" style="margin-right:6px;">Xem thử</span>':'')+(locked ? '<span class="pill lock">Đã khoá</span>' : (isOpen ? '<span class="pill open">'+(ws.reopened?'Mở lại':'Đang mở')+'</span>' : '<span class="pill lock">Chưa đến giờ mở</span>'))+'</span>';
     card.innerHTML='<div class="top"><h2>Tuần '+dmy(days[0])+' – '+dmy(days[6])+'</h2>'+status+'</div>'
-      +'<div class="mute" style="margin:-4px 0 10px;">Hạn chót: '+fmtMoment(dlE)+(ws.reopened?' (quản lý mở lại)':'')+(reg&&reg.at?' · Đã gửi lúc '+fmtMoment(reg.at):' · Chưa gửi')+'</div>'
+      +'<div class="mute" style="margin:-4px 0 10px;">'+wkTimeTxt(wk,ws)+(reg&&reg.at?' · Đã gửi lúc '+fmtMoment(reg.at):' · Chưa gửi')+'</div>'
       +'<div class="dg"></div>'
       +'<label class="f">Ghi chú</label><textarea '+(editable?'':'disabled')+' placeholder="VD: thứ 7 có thể ở lại thêm nếu cần">'+(reg&&reg.note?String(reg.note).replace(/</g,'&lt;'):'')+'</textarea>'
       +'<div class="subwrap" style="margin-top:12px;"><button class="pri sub" style="width:100%;" '+(editable?'':'disabled')+'>'+(reg?'Cập nhật đăng ký':'Gửi đăng ký')+'</button></div><div class="msg"></div>';
@@ -1172,7 +1176,7 @@ async function renderOverview(){
     const lastDay=addDaysIso(wk,6), past=isoOf(vnParts(now).y,vnParts(now).m,vnParts(now).d)>lastDay;
     const rBtn=ws.reopened?'<button data-relock="'+wk+'" style="padding:6px 12px;font-size:12.5px;margin-right:8px;color:var(--bad);">Khoá ngay</button>':((locked&&!past)?'<button data-reopen="'+wk+'" style="padding:6px 12px;font-size:12.5px;margin-right:8px;">🔓 Mở lại đăng ký</button>':'');
     h+='<div class="card" data-wk="'+wk+'" data-lk="'+(locked?'1':'')+'" data-a="'+dmy(days[0]).slice(0,5)+' – '+dmy(days[6]).slice(0,5)+'" data-s="'+stx+' · '+done+'/'+keys.length+'"><div class="top"><h2>Tuần '+dmy(days[0])+' – '+dmy(days[6])+'</h2><span style="white-space:nowrap;">'+rBtn+((!locked&&!isOpen)?'<button class="pri" data-force="'+wk+'" style="padding:6px 12px;font-size:12.5px;margin-right:8px;">Mở lịch tuần này</button>':'')+'<span class="pill '+(isOpen?'open':'lock')+'">'+stx+'</span></span></div>'
-      +'<div class="mute" style="margin:-4px 0 10px;">Hạn chót: '+fmtMoment(ws.dl)+(ws.reopened?' (đã mở lại)':'')+' · Đã đăng ký <b>'+done+'/'+keys.length+'</b></div>'
+      +'<div class="mute" style="margin:-4px 0 10px;">'+wkTimeTxt(wk,ws)+' · Đã đăng ký <b>'+done+'/'+keys.length+'</b></div>'
       +'<div class="scroll"><table class="ov"><thead><tr><th>MSNV</th><th>Nhân viên</th>'+days.map(d=>'<th>'+WD[wdOf(d)].replace('Chủ nhật','CN')+'<br>'+dmy(d).slice(0,5)+'</th>').join('')+'<th>Gửi lúc</th><th>Ghi chú</th></tr></thead><tbody>'
       +keys.map(k=>{ const r=R[k]; return '<tr><td>'+k+'</td><td>'+String(staff[k].n||'').replace(/</g,'&lt;')+'</td>'+days.map(d=>cellOf(r&&r.days&&r.days[d])).join('')+'<td'+(r?'':' class="miss"')+'>'+(r&&r.at?fmtMoment(r.at).replace(' lúc',''):'Chưa đăng ký')+'</td><td>'+(r&&r.note?String(r.note).replace(/</g,'&lt;'):'')+'</td></tr>'; }).join('')
       +'</tbody></table></div></div>';
