@@ -370,7 +370,7 @@ function renderHeader(){
 
 let READY=null;
 const RK='dk-remember-'+slug;
-function loadRemember(){ try{ const r=JSON.parse(localStorage.getItem(RK)||'null'); if(r&&r.c){ $('inCode').value=r.c; $('inPwd').value=r.p||''; $('chkRemember').checked=true; } else $('chkRemember').checked=false; }catch(e){} }
+function loadRemember(){ try{ const r=JSON.parse(localStorage.getItem(RK)||'null'); if(r&&r.c){ $('inCode').value=r.c; $('inPwd').value=r.p||''; $('chkRemember').checked=true; try{ pwdMode(); }catch(e){} } else $('chkRemember').checked=false; }catch(e){} }
 function saveRemember(c,p){ try{ if($('chkRemember').checked) localStorage.setItem(RK,JSON.stringify({c,p})); else localStorage.removeItem(RK); }catch(e){} }
 async function boot(){
   if(!CINEMAS[slug]){ $('cinemaName').textContent='Link không hợp lệ. Vui lòng dùng đúng link quản lý gửi.'; return; }
@@ -1121,6 +1121,8 @@ async function adminSave(){
 $('btnLogin').onclick=doLogin;
 $('inPwd').addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
 
+function pwdMode(){ const c=$('inCode').value.trim(), mgr=/[^0-9]/.test(c), p=$('inPwd'); p.setAttribute('inputmode', mgr?'text':'numeric'); p.setAttribute('autocapitalize','off'); p.placeholder=mgr?'Mật khẩu quản lý':'Ngày sinh ddmmyyyy (chưa cập nhật: 123456)'; }
+$('inCode').addEventListener('input',pwdMode); setTimeout(pwdMode,0);
 $('btnLogout').onclick=()=>{ clearInterval(POLL); const np=document.getElementById('noticePop'); if(np) np.remove(); DEMO=false; show('demoBar',false); show('schBanner',false); me=null; admin=false; document.body.classList.remove('wide'); ['vStaff','vAdmin','btnLogout','noticeBox','bdAgain'].forEach(x=>show(x,false)); $('schAll').innerHTML=''; $('schMe').innerHTML=''; BC={}; SCHED=null; ADMIN_ACCT=''; VP_ALL={}; VP_ME={}; $('stabVp').innerHTML=''; $('vpList').innerHTML=''; vpResetForm(); show('vLogin',true); $('inCode').value=''; $('inPwd').value=''; loadRemember(); ['tabOv','pvWeeks','weeks'].forEach(x=>$(x).innerHTML=''); };
 document.querySelectorAll('#vAdmin .tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 document.querySelectorAll('#staffTabs button').forEach(b=>b.onclick=()=>setStaffTab(b.dataset.stab));
