@@ -56,6 +56,17 @@
   .hide{ display:none !important; }
   .foot{ text-align:center; margin-top:4px; }
   .tabs{ display:flex; gap:6px; flex-wrap:wrap; }
+  #staffTabs .tab-film{ background:#fdeef5; border-color:#e9a3c4; color:#9b2c5e; font-weight:800; }
+  #staffTabs .tab-film.on{ background:#9b2c5e; border-color:#9b2c5e; color:#fff; }
+  .fm-age{ display:inline-block; min-width:34px; text-align:center; font-weight:800; font-size:12px; padding:3px 7px; border-radius:999px; }
+  .fm-tbl{ overflow-x:auto; } .fm-tbl table{ width:100%; border-collapse:collapse; font-size:13px; } .fm-tbl th{ text-align:left; font-size:12px; padding:7px 8px; background:#f6f7fa; border-bottom:1px solid var(--line); white-space:nowrap; } .fm-tbl td{ padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  .fm-tbl .fm-c{ background:#f1f8f2; } .fm-tbl .fm-d{ background:#eef4fd; } .fm-tbl th.fm-c, .fm-tbl th.fm-d{ color:#4a5263; }
+  .fm-fmt{ display:inline-block; margin-top:3px; font-size:11px; font-weight:800; color:#7a3db8; background:#f3e8fd; padding:1px 7px; border-radius:999px; }
+  .fm-tbl tr.fm-dt td{ background:#eef1f6; font-weight:800; font-size:12.5px; padding:6px 10px; }
+  .fm-cards{ display:none; } .fm-grp{ font-weight:800; font-size:13px; margin:14px 0 6px; padding:6px 10px; background:#eef1f6; border-radius:8px; } .fm-grp:first-child{ margin-top:0; }
+  .fm-card{ border:1px solid var(--line); border-radius:12px; padding:10px; margin-bottom:8px; }
+  .fm-orig{ display:inline-flex; margin-top:6px; border-radius:8px; overflow:hidden; font-size:12px; } .fm-orig span{ padding:3px 8px; }
+  @media (max-width:640px){ .fm-tbl{ display:none; } .fm-cards{ display:block; } }
   #staffTabs .tab-mkt{ background:#eaf2ff; border-color:#9db4dc; color:#1f5fbf; font-weight:800; }
   #staffTabs .tab-mkt.on{ background:#1f5fbf; border-color:#1f5fbf; color:#fff; }
   .bdmini{ padding:6px 11px; font-size:12px; background:#16130d; color:#e6c35c; border:1px solid #d9b44a; border-radius:999px; white-space:nowrap; }
@@ -193,9 +204,10 @@
       <span id="bdAgain" class="hide"><button id="btnBdAgain" class="bdmini">🎂 Thiệp sinh nhật</button></span>
     </div>
     <div id="schBanner" class="card hide" style="background:#fff8e1;border-color:#f3d27a;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;"><div id="schBannerTxt" style="font-size:13.5px;"></div><button class="pri" id="btnSchBanner">Xem lịch làm</button></div>
-    <div class="tabs" id="staffTabs" style="margin-bottom:14px;"><button data-stab="Sch" class="tab-sch">📅 Lịch làm <span id="schBadge" class="badge hide"></span></button><button data-stab="Mkt" class="tab-mkt">📣 MKT <span id="mktBadge" class="badge hide"></span></button><button data-stab="Reg" class="on">Đăng ký lịch</button><button data-stab="Vp">Vi phạm <span id="vpBadge" class="badge hide"></span></button></div>
+    <div class="tabs" id="staffTabs" style="margin-bottom:14px;"><button data-stab="Sch" class="tab-sch">📅 Lịch làm <span id="schBadge" class="badge hide"></span></button><button data-stab="Mkt" class="tab-mkt">📣 MKT <span id="mktBadge" class="badge hide"></span></button><button data-stab="Film" class="tab-film">🎬 Film <span id="filmBadge" class="badge hide"></span></button><button data-stab="Reg" class="on">Đăng ký lịch</button><button data-stab="Vp">Vi phạm <span id="vpBadge" class="badge hide"></span></button></div>
     <div id="stabVp" class="hide"></div>
     <div id="stabMkt" class="hide"></div>
+    <div id="stabFilm" class="hide"></div>
     <div id="stabSch" class="hide">
       <div class="card" style="padding:12px 16px;"><div class="tabs" id="schTabs"><button data-sub="All" class="on">Roster</button><button data-sub="Me">Bảng công</button></div></div>
       <div id="schAll"></div>
@@ -399,7 +411,7 @@ async function openStaff(){
   setStaffTab('Reg'); SCHED=null;
   await renderWeeks();
   loadVpStaff();
-  await loadMkt(); await mkIntro();
+  await loadMkt(); loadFilms(); await mkIntro();
   await checkSchedNotice();
   checkBirthday();
   if(SCHED && Object.values(SCHED).some(s=>s && s.d && s.t>=todayIso())) setStaffTab('Sch');
@@ -532,6 +544,43 @@ async function renderMktTab(){
   MKT.forEach(async(p,k)=>{ const d=await mkImg(p); const el=box.querySelector('[data-th="'+k+'"]'); if(el && d){ el.style.backgroundImage='url("'+d+'")'; el.textContent=''; } });
 }
 
+
+// ---- FILM: phim đang chiếu ----
+let FILMS=[];
+const DEMO_FILMS=[{"vn": "PORORO: GIẢI CỨU LÂU ĐÀI BÁNH KẸO", "en": "PORORO MOVIE 2026", "fmt": "Lồng tiếng", "age": "P", "genre": "Hoạt hình", "min": 70, "rel": "2026-12-11", "country": "Korea", "dist": "CGV"}, {"vn": "AVENGER: NGÀY TẬN THẾ", "en": "AVENGER: DOOMDAYS", "fmt": "DVA", "age": "T13", "genre": "Hành động - Khoa học viễn tưởng", "min": 155, "rel": "2026-12-18", "country": "USA", "dist": "CGV"}, {"vn": "NGƯỜI MỘT NHÀ!", "en": "PORTRAIT OF A FAMILY", "age": "T16", "genre": "Drama", "min": 115, "rel": "2026-12-11", "country": "Korea", "dist": "GLX"}, {"vn": "KHỞI NGUYÊN GIÁNG SINH", "en": "ZERO A.D.: THE BIRTH OF CHRIST", "age": "T16", "genre": "Drama - Giật gân", "min": 120, "rel": "2026-12-11", "country": "USA, Morocco", "dist": "CGV"}, {"vn": "PHIM MẪU KINH DỊ (MẪU)", "en": "DEMO HORROR", "age": "T18", "genre": "Kinh dị", "min": 104, "rel": "2026-12-04", "country": "Thailand", "dist": "GLX"}];
+const FILM_AGE={P:['#1f7a45','#e3f6ea','P · Mọi lứa tuổi'],K:['#1f5fbf','#e8f0fc','K · Dưới 13 tuổi xem cùng cha mẹ'],T13:['#8a5a00','#fff4d6','T13 · Từ 13 tuổi trở lên'],T16:['#c2410c','#ffedd5','T16 · Từ 16 tuổi trở lên'],T18:['#b42323','#fde4e4','T18 · Từ 18 tuổi trở lên']};
+const filmDist=d=>{ d=String(d||'').toUpperCase(); if(/GLX|GALAXY/.test(d)) return ['#1f5fbf','#e8f0fc']; if(/CGV/.test(d)) return ['#b42323','#fdecec']; if(/BHD/.test(d)) return ['#6b2fb3','#f3e8fd']; if(/LOTTE/.test(d)) return ['#c2410c','#ffedd5']; return ['#4a5263','#eef0f4']; };
+const filmOrd=a=>{ const i=['P','K','T13','T16','T18'].indexOf(String(a||'').toUpperCase()); return i<0?99:i; };
+const filmDur=m=>{ m=+m||0; return m?String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'):'–'; };
+async function loadFilms(){
+  let v; try{ v=(await rest('cinemas/'+slug+'/films'))||{}; }catch(e){ v=DEMO?{}:null; } if(v===null) return FILMS;
+  FILMS=Object.values(v).filter(Boolean);
+  if(DEMO && !FILMS.length) FILMS=DEMO_FILMS.slice();
+  FILMS.sort((a,b)=>String(a.rel||'9').localeCompare(String(b.rel||'9'))||filmOrd(a.age)-filmOrd(b.age)||String(a.country||'').localeCompare(String(b.country||''))||String(a.dist||'').localeCompare(String(b.dist||''))||String(a.vn||'').localeCompare(String(b.vn||''),'vi'));
+  const b=$('filmBadge'); if(b){ b.textContent=FILMS.length; b.style.background='#9b2c5e'; b.classList.toggle('hide',!FILMS.length); }
+  return FILMS;
+}
+function renderFilmTab(){
+  const box=$('stabFilm'); if(!box) return;
+  if(!FILMS.length){ box.innerHTML='<div class="card"><div class="mute">Chưa có danh sách phim.</div></div>'; return; }
+  let h='<div class="card" style="padding:12px;"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px;"><h2 style="margin:0;">🎬 Phim đang chiếu</h2><span class="mute" style="font-size:12.5px;">'+FILMS.length+' phim</span></div>';
+  // bảng (màn hình rộng)
+  h+='<div class="fm-tbl"><table><thead><tr><th>Độ tuổi</th><th>Tên phim</th><th>Thể loại</th><th>Thời lượng</th><th>Khởi chiếu</th><th class="fm-c">Nước SX</th><th class="fm-d">Nhà phát hành</th></tr></thead><tbody>'
+    +FILMS.map((f,i)=>{ const a=FILM_AGE[String(f.age||'').toUpperCase()]||['#4a5263','#eef0f4'], d=filmDist(f.dist);
+      const grp=(i===0||FILMS[i-1].rel!==f.rel)?'<tr class="fm-dt"><td colspan="7">📅 Khởi chiếu '+(f.rel?dmyIso(f.rel):'(chưa có ngày)')+' <span class="mute">· '+FILMS.filter(z=>z.rel===f.rel).length+' phim</span></td></tr>':'';
+      return grp+'<tr><td><span class="fm-age" style="color:'+a[0]+';background:'+a[1]+';">'+mkEsc(f.age||'?')+'</span></td><td><b>'+mkEsc(f.vn)+'</b>'+(f.en?'<div class="mute" style="font-size:11.5px;">'+mkEsc(f.en)+'</div>':'')+(f.fmt?'<div class="fm-fmt">★ '+mkEsc(f.fmt)+'</div>':'')+'</td><td>'+mkEsc(f.genre)+'</td><td style="text-align:center;">'+filmDur(f.min)+'</td><td style="text-align:center;">'+(f.rel?dmyIso(f.rel):'–')+'</td><td class="fm-c" style="color:#2f6b3a;font-weight:600;">'+mkEsc(f.country)+'</td><td class="fm-d" style="color:'+d[0]+';font-weight:800;">'+mkEsc(f.dist)+'</td></tr>'; }).join('')
+    +'</tbody></table></div>';
+  // thẻ (điện thoại), nhóm theo độ tuổi
+  let last=null; h+='<div class="fm-cards">';
+  FILMS.forEach(f=>{ const k=String(f.age||'').toUpperCase(), a=FILM_AGE[k]||['#4a5263','#eef0f4',k||'Khác'], d=filmDist(f.dist);
+    if(f.rel!==last){ last=f.rel; h+='<div class="fm-grp">📅 Khởi chiếu '+(f.rel?dmyIso(f.rel):'(chưa có ngày)')+' <span class="mute" style="font-weight:600;">· '+FILMS.filter(z=>z.rel===f.rel).length+' phim</span></div>'; }
+    h+='<div class="fm-card"><div style="display:flex;gap:8px;align-items:flex-start;"><span class="fm-age" style="color:'+a[0]+';background:'+a[1]+';">'+mkEsc(f.age||'?')+'</span><div style="flex:1;min-width:0;"><div style="font-weight:800;line-height:1.3;">'+mkEsc(f.vn)+'</div>'+(f.en?'<div class="mute" style="font-size:11.5px;">'+mkEsc(f.en)+'</div>':'')+(f.fmt?'<div class="fm-fmt">★ '+mkEsc(f.fmt)+'</div>':'')
+      +'<div style="font-size:12.5px;margin-top:4px;">'+mkEsc(f.genre||'')+' · ⏱ '+filmDur(f.min)+'</div>'
+      +'<div class="fm-orig"><span style="background:#eef7ef;color:#2f6b3a;">🌍 '+mkEsc(f.country||'–')+'</span><span style="background:'+d[1]+';color:'+d[0]+';font-weight:800;">'+mkEsc(f.dist||'–')+'</span></div></div></div></div>'; });
+  h+='</div></div>';
+  box.innerHTML=h;
+}
+
 // ---- lịch làm & bảng công ----
 let SCHED=null, SCH_TAB='', BC={}, BC_YM='';
 const todayIso=()=>{ const t=vnParts(vnNow()); return isoOf(t.y,t.m,t.d); };
@@ -615,14 +664,14 @@ async function startDemo(){
   show('vAdmin',false); show('vStaff',true); show('demoBar',true);
   $('staffName').textContent=me.name+' · MSNV '+me.k+' (mẫu)';
   BC={}; BC_YM=''; SCH_TAB='';
-  setStaffTab('Reg'); SCHED=null; await renderWeeks($('weeks'), me, true); loadVpStaff(); await loadMkt(); await mkIntro(); await checkSchedNotice(); setStaffTab('Sch');
+  setStaffTab('Reg'); SCHED=null; await renderWeeks($('weeks'), me, true); loadVpStaff(); await loadMkt(); loadFilms(); await mkIntro(); await checkSchedNotice(); setStaffTab('Sch');
   (async()=>{ const busy=()=>document.getElementById('mktPop')||document.getElementById('mktDetail')||document.getElementById('noticePop'); while(DEMO && busy()) await new Promise(r=>setTimeout(r,400)); if(DEMO) showBdCard('Nhân viên mẫu', todayIso().slice(8,10)+'/'+todayIso().slice(5,7)); })();
   show('bdAgain', true); $('btnBdAgain').onclick=()=>showBdCard('Nhân viên mẫu', todayIso().slice(8,10)+'/'+todayIso().slice(5,7));
   window.scrollTo({top:0});
 }
 function exitDemo(){
   DEMO=false; me=null; show('demoBar',false); show('schBanner',false); show('vStaff',false); show('bdAgain',false); show('vAdmin',true);
-  ['weeks','stabVp','stabMkt','schAll','schMe'].forEach(x=>$(x).innerHTML=''); VP_ME={}; MKT=[]; BC={}; setTab('Ov'); window.scrollTo({top:0});
+  ['weeks','stabVp','stabMkt','stabFilm','schAll','schMe'].forEach(x=>$(x).innerHTML=''); VP_ME={}; MKT=[]; FILMS=[]; BC={}; setTab('Ov'); window.scrollTo({top:0});
 }
 // ---- DUYNH: xem lịch làm từng rạp ----
 async function loadScAdmin(){
@@ -671,7 +720,7 @@ async function checkSchedNotice(){
 // cập nhật khi quay lại trang / mỗi 2 phút
 let POLL=null;
 function startPoll(){ clearInterval(POLL); POLL=setInterval(()=>{ if(me && !DEMO && document.visibilityState==='visible') pollUpdates(); }, 120000); }
-async function pollUpdates(){ if(!me || DEMO) return; await refreshCfg(); try{ SCHED=(await val('sched'))||{}; }catch(e){} updSchBadge(); checkSchedNotice(); await loadMkt(); if(!$('stabMkt').classList.contains('hide')) renderMktTab(); }
+async function pollUpdates(){ if(!me || DEMO) return; await refreshCfg(); try{ SCHED=(await val('sched'))||{}; }catch(e){} updSchBadge(); checkSchedNotice(); await loadMkt(); if(!$('stabMkt').classList.contains('hide')) renderMktTab(); await loadFilms(); if(!$('stabFilm').classList.contains('hide')) renderFilmTab(); }
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && me && !DEMO) pollUpdates(); });
 
 
@@ -762,7 +811,7 @@ const VPF={'Biên bản':'f-bb','Nhắc nhở':'f-nn','Cam kết':'f-ck'};
 const escH=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const dmyIso=iso=>iso?iso.slice(8,10)+'/'+iso.slice(5,7)+'/'+iso.slice(0,4):'';
 const fmtTs=ms=>{ if(!ms) return ''; const p=vnParts(ms); return String(p.d).padStart(2,'0')+'/'+String(p.m+1).padStart(2,'0')+'/'+p.y+' '+String(p.hh!=null?p.hh:new Date(ms+7*3600e3).getUTCHours()).padStart(2,'0')+':'+String(p.mi!=null?p.mi:new Date(ms+7*3600e3).getUTCMinutes()).padStart(2,'0'); };
-function setStaffTab(t){ show('stabReg', t==='Reg'); show('stabVp', t==='Vp'); show('stabSch', t==='Sch'); show('stabMkt', t==='Mkt'); if(t==='Mkt') renderMktTab(); if(t==='Sch'){ BC={}; BC_Y=0; BC_YM=''; setSchSub('All'); loadSched(); } document.querySelectorAll('#staffTabs button').forEach(b=>b.classList.toggle('on', b.dataset.stab===t)); if(t==='Vp') renderVpStaff(); }
+function setStaffTab(t){ show('stabReg', t==='Reg'); show('stabVp', t==='Vp'); show('stabSch', t==='Sch'); show('stabMkt', t==='Mkt'); if(t==='Mkt') renderMktTab(); show('stabFilm', t==='Film'); if(t==='Film') renderFilmTab(); if(t==='Sch'){ BC={}; BC_Y=0; BC_YM=''; setSchSub('All'); loadSched(); } document.querySelectorAll('#staffTabs button').forEach(b=>b.classList.toggle('on', b.dataset.stab===t)); if(t==='Vp') renderVpStaff(); }
 async function loadVpStaff(){ VP_YS=0; if(DEMO){ VP_ME=demoVp(); renderVpStaff(); return; } try{ VP_ME=(await val('vp/'+me.k))||{}; }catch(e){ VP_ME={}; } renderVpStaff(); }
 function vpSorted(obj){ return Object.entries(obj||{}).map(([id,v])=>({id,...v})).sort((a,b)=>(b.d||'').localeCompare(a.d||'') || (b.at||0)-(a.at||0)); }
 function renderVpStaff(){
