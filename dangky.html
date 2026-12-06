@@ -938,7 +938,7 @@ async function checkBirthday(){
 }
 
 // ---- tuần đăng ký ----
-const TIMES=(()=>{ const a=[]; for(let m=6*60;m<=26*60;m+=30){ const h=Math.floor(m/60)%24; a.push(String(h).padStart(2,'0')+':'+String(m%60).padStart(2,'0')); } return a; })();
+const TIMES=(()=>{ const a=[]; for(let m=6*60;m<=26*60;m+=60){ const h=Math.floor(m/60)%24; a.push(String(h).padStart(2,'0')+':'+String(m%60).padStart(2,'0')); } return a; })();
 async function renderWeeks(box, ctx, preview){
   box=box||$('weeks'); ctx=ctx||me; box.innerHTML='';
   const w=windowInfo(), now=vnNow();
@@ -962,7 +962,7 @@ async function renderWeeks(box, ctx, preview){
     days.forEach(d=>{
       const tr=document.createElement('div'); tr.className='dc'+([0,6].includes(wdOf(d))?' we':'');
       const st=state[d];
-      const opt=(sel)=>TIMES.map(t=>'<option'+(t===sel?' selected':'')+'>'+t+'</option>').join('');
+      const opt=(sel)=>(sel && !TIMES.includes(sel)?[sel,...TIMES]:TIMES).map(t=>'<option'+(t===sel?' selected':'')+'>'+t+'</option>').join('');
       const draw=()=>{
         tr.innerHTML='<div class="dh">'+WD[wdOf(d)]+'<span>'+dmy(d).slice(0,5)+'</span></div><div class="db">'
           +'<div class="seg"><button data-t="off" class="off'+(st.t==='off'?' on':'')+'">Off</button><button data-t="all" class="all'+(st.t==='all'?' on':'')+'">Cả ngày</button><button data-t="rng" class="rng'+(st.t==='rng'?' on':'')+'">Khung giờ</button></div>'
