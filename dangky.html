@@ -80,6 +80,7 @@
   .mkd ol.mk-g{ columns:170px 2; column-gap:16px; margin:2px 0 6px; padding-left:24px; } .mkd ol.mk-g li{ break-inside:avoid; margin:2px 0; }
   .mkd .mk-tw{ overflow-x:auto; margin:4px 0 6px; } .mkd .mk-tb{ border-collapse:collapse; width:100%; font-size:13px; } .mkd .mk-tb th, .mkd .mk-tb td{ border:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; } .mkd .mk-tb th{ background:#eef3fb; font-weight:700; }
   .mkd .mk-own{ border:2px solid var(--brand); border-radius:12px; padding:10px 10px 2px; }
+  #schTabs{ display:flex; flex-wrap:nowrap; gap:5px; } #schTabs button{ flex:1 1 auto; padding:9px 6px; font-size:12.5px; white-space:nowrap; text-align:center; margin:0; }
   .mkd .mk-clip{ margin:4px 0 10px; } .mkd .mk-clt{ font-weight:700; font-size:13px; margin-bottom:4px; }
   .mkd .mk-fr{ position:relative; aspect-ratio:16/9; border-radius:10px; overflow:hidden; background:#000; } .mkd .mk-fr iframe{ position:absolute; inset:0; width:100%; height:100%; border:0; }
   .mkd .mk-vid{ width:100%; max-height:70vh; border-radius:10px; background:#000; display:block; } .mkd .mk-open{ display:inline-block; margin-top:4px; font-size:12.5px; color:var(--brand); font-weight:600; }
@@ -208,17 +209,17 @@
       <span id="bdAgain" class="hide"><button id="btnBdAgain" class="bdmini">🎂 Thiệp sinh nhật</button></span>
     </div>
     <div id="schBanner" class="card hide" style="background:#fff8e1;border-color:#f3d27a;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;"><div id="schBannerTxt" style="font-size:13.5px;"></div><button class="pri" id="btnSchBanner">Xem lịch làm</button></div>
-    <div class="tabs" id="staffTabs" style="margin-bottom:14px;"><button data-stab="Sch" class="tab-sch">📅 Lịch làm <span id="schBadge" class="badge hide"></span></button><button data-stab="Mkt" class="tab-mkt">📣 MKT <span id="mktBadge" class="badge hide"></span></button><button data-stab="Film" class="tab-film">🎬 Film <span id="filmBadge" class="badge hide"></span></button><button data-stab="Reg" class="on">Đăng ký lịch</button><button data-stab="Vp">Vi phạm <span id="vpBadge" class="badge hide"></span></button></div>
-    <div id="stabVp" class="hide"></div>
+    <div class="tabs" id="staffTabs" style="margin-bottom:14px;"><button data-stab="Sch" class="tab-sch">📅 Lịch làm <span id="schBadge" class="badge hide"></span></button><button data-stab="Mkt" class="tab-mkt">📣 MKT <span id="mktBadge" class="badge hide"></span></button><button data-stab="Film" class="tab-film">🎬 Film <span id="filmBadge" class="badge hide"></span></button></div>
     <div id="stabMkt" class="hide"></div>
     <div id="stabFilm" class="hide"></div>
     <div id="stabSch" class="hide">
-      <div class="card" style="padding:12px 16px;"><div class="tabs" id="schTabs"><button data-sub="All" class="on">Roster</button><button data-sub="Me">Bảng công</button></div></div>
+      <div class="card" style="padding:12px 16px;"><div class="tabs" id="schTabs"><button data-sub="All" class="on">Roster</button><button data-sub="Me">Bảng công</button><button data-sub="Reg">Đăng ký lịch</button><button data-sub="Vp">Vi phạm <span id="vpBadge" class="badge hide"></span></button></div></div>
       <div id="schAll"></div>
       <div id="schMe" class="hide"></div>
-    </div>
-    <div id="stabReg">
-    <div id="weeks"></div>
+      <div id="stabReg" class="hide">
+      <div id="weeks"></div>
+      </div>
+      <div id="stabVp" class="hide"></div>
     </div>
   </div>
 
@@ -361,8 +362,8 @@ function renderHeader(){
   const at=String(CFG.attn||'').trim(); show('attnWrap', !!at);
   if(at){ renderNotice(at, $('attnText'), 'attn'); $('attnAt').textContent=CFG.attnAt?'Cập nhật '+fmtMoment(CFG.attnAt):''; }
   const w=windowInfo();
-  if(!w.inWin){ const fw=upcomingWeeks().find(wk=>FORCE[wk] && !LOCKED[wk] && vnNow()<deadlineOf(wk)); if(fw){ $('windowText').innerHTML='<span class="pill open">Đang mở đăng ký</span> &nbsp;Tuần '+dmy(fw).slice(0,5)+' khoá lúc '+fmtMoment(deadlineOf(fw)); return; } }
-  $('windowText').innerHTML = w.inWin ? '<span class="pill open">Đang mở đăng ký</span> &nbsp;Khoá lúc '+fmtMoment(w.close)
+  if(!w.inWin){ const fw=upcomingWeeks().find(wk=>FORCE[wk] && !LOCKED[wk] && vnNow()<deadlineOf(wk)); if(fw){ $('windowText').innerHTML='<span class="pill open">Đang mở đăng ký</span> &nbsp;Tuần '+dmy(fw).slice(0,5)+' sẽ khóa vào '+fmtMoment(deadlineOf(fw)); return; } }
+  $('windowText').innerHTML = w.inWin ? '<span class="pill open">Đang mở đăng ký</span> &nbsp;Sẽ khóa vào '+fmtMoment(w.close)
     : '<span class="pill lock">Ngoài giờ đăng ký</span> &nbsp;'+(w.nextOpen?'Mở lại '+fmtMoment(w.nextOpen):'');
 }
 
@@ -416,8 +417,8 @@ async function openStaff(){
   await renderWeeks();
   loadVpStaff();
   await loadMkt(); loadFilms(); await mkIntro();
+  await checkBirthday();
   await checkSchedNotice();
-  checkBirthday();
   if(SCHED && Object.values(SCHED).some(s=>s && s.d && s.t>=todayIso())) setStaffTab('Sch');
   startPoll();
 }
@@ -609,7 +610,7 @@ const payPeriod=iso=>{ let Y=+iso.slice(0,4), M=+iso.slice(5,7); if(+iso.slice(8
 const payShift=(ym,k)=>{ let Y=+ym.slice(0,4), M=+ym.slice(5,7)+k; while(M<1){M+=12;Y--;} while(M>12){M-=12;Y++;} return Y+'-'+String(M).padStart(2,'0'); };
 const vnd=n=>Math.round(n||0).toLocaleString('vi-VN')+'đ';
 const hm=m=>Math.floor((m||0)/60)+':'+String(Math.round((m||0)%60)).padStart(2,'0');
-function setSchSub(s){ show('schAll', s==='All'); show('schMe', s==='Me'); document.querySelectorAll('#schTabs button').forEach(b=>b.classList.toggle('on', b.dataset.sub===s)); if(s==='Me') loadBc(); }
+function setSchSub(s){ show('schAll', s==='All'); show('schMe', s==='Me'); show('stabReg', s==='Reg'); show('stabVp', s==='Vp'); document.querySelectorAll('#schTabs button').forEach(b=>b.classList.toggle('on', b.dataset.sub===s)); if(s==='Me') loadBc(); if(s==='Vp') renderVpStaff(); }
 async function loadSched(){
   $('schAll').innerHTML='<div class="card"><div class="mute">Đang tải lịch…</div></div>';
   if(DEMO){ SCHED=demoSched(); renderSched(); return; }
@@ -685,8 +686,9 @@ async function startDemo(){
   show('vAdmin',false); show('vStaff',true); show('demoBar',true);
   $('staffName').textContent=me.name+' · MSNV '+me.k+' (mẫu)';
   BC={}; BC_YM=''; SCH_TAB='';
-  setStaffTab('Reg'); SCHED=null; await renderWeeks($('weeks'), me, true); loadVpStaff(); await loadMkt(); loadFilms(); await mkIntro(); await checkSchedNotice(); setStaffTab('Sch');
-  (async()=>{ const busy=()=>document.getElementById('mktPop')||document.getElementById('mktDetail')||document.getElementById('noticePop'); while(DEMO && busy()) await new Promise(r=>setTimeout(r,400)); if(DEMO) showBdCard('Nhân viên mẫu', todayIso().slice(8,10)+'/'+todayIso().slice(5,7)); })();
+  setStaffTab('Reg'); SCHED=null; await renderWeeks($('weeks'), me, true); loadVpStaff(); await loadMkt(); loadFilms(); await mkIntro();
+  { const busy=()=>document.getElementById('mktPop')||document.getElementById('mktDetail'); while(DEMO && busy()) await new Promise(r=>setTimeout(r,400)); if(DEMO) await showBdCard('Nhân viên mẫu', todayIso().slice(8,10)+'/'+todayIso().slice(5,7)); }
+  if(DEMO) await checkSchedNotice(); setStaffTab('Sch');
   show('bdAgain', true); $('btnBdAgain').onclick=()=>showBdCard('Nhân viên mẫu', todayIso().slice(8,10)+'/'+todayIso().slice(5,7));
   window.scrollTo({top:0});
 }
@@ -832,7 +834,7 @@ const VPF={'Biên bản':'f-bb','Nhắc nhở':'f-nn','Cam kết':'f-ck'};
 const escH=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const dmyIso=iso=>iso?iso.slice(8,10)+'/'+iso.slice(5,7)+'/'+iso.slice(0,4):'';
 const fmtTs=ms=>{ if(!ms) return ''; const p=vnParts(ms); return String(p.d).padStart(2,'0')+'/'+String(p.m+1).padStart(2,'0')+'/'+p.y+' '+String(p.hh!=null?p.hh:new Date(ms+7*3600e3).getUTCHours()).padStart(2,'0')+':'+String(p.mi!=null?p.mi:new Date(ms+7*3600e3).getUTCMinutes()).padStart(2,'0'); };
-function setStaffTab(t){ show('stabReg', t==='Reg'); show('stabVp', t==='Vp'); show('stabSch', t==='Sch'); show('stabMkt', t==='Mkt'); if(t==='Mkt') renderMktTab(); show('stabFilm', t==='Film'); if(t==='Film') renderFilmTab(); if(t==='Sch'){ BC={}; BC_Y=0; BC_YM=''; setSchSub('All'); loadSched(); } document.querySelectorAll('#staffTabs button').forEach(b=>b.classList.toggle('on', b.dataset.stab===t)); if(t==='Vp') renderVpStaff(); }
+function setStaffTab(t){ let sub=null; if(t==='Reg'||t==='Vp'){ sub=t; t='Sch'; } show('stabSch', t==='Sch'); show('stabMkt', t==='Mkt'); if(t==='Mkt') renderMktTab(); show('stabFilm', t==='Film'); if(t==='Film') renderFilmTab(); if(t==='Sch'){ BC={}; BC_Y=0; BC_YM=''; setSchSub(sub||'All'); loadSched(); } document.querySelectorAll('#staffTabs button').forEach(b=>b.classList.toggle('on', b.dataset.stab===t)); }
 async function loadVpStaff(){ VP_YS=0; if(DEMO){ VP_ME=demoVp(); renderVpStaff(); return; } try{ VP_ME=(await val('vp/'+me.k))||{}; }catch(e){ VP_ME={}; } renderVpStaff(); }
 function vpSorted(obj){ return Object.entries(obj||{}).map(([id,v])=>({id,...v})).sort((a,b)=>(b.d||'').localeCompare(a.d||'') || (b.at||0)-(a.at||0)); }
 function renderVpStaff(){
@@ -981,10 +983,12 @@ function showBdCard(name,dd){
   const ov=document.createElement('div'); ov.style.cssText='position:fixed;inset:0;z-index:50;background:rgba(20,24,32,.6);display:flex;align-items:flex-start;justify-content:center;padding:14px;overflow:auto;';
   ov.innerHTML='<div style="width:600px;max-width:100%;margin:auto 0;"><canvas></canvas><div style="display:flex;gap:8px;margin-top:10px;"><button class="pri" data-dl style="flex:1;">Tải ảnh thiệp</button><button data-x style="flex:1;">Đóng</button></div></div>';
   const cv=ov.querySelector('canvas'); const draw=()=>drawBdCard(cv,name,dd);
-  ov.querySelector('[data-x]').onclick=()=>ov.remove(); ov.addEventListener('click',e=>{ if(e.target===ov) ov.remove(); });
+  let fin=null; const pr=new Promise(r=>fin=r); const cls=()=>{ ov.remove(); fin(); };
+  ov.querySelector('[data-x]').onclick=cls; ov.addEventListener('click',e=>{ if(e.target===ov) cls(); });
   ov.querySelector('[data-dl]').onclick=()=>{ const a=document.createElement('a'); a.href=cv.toDataURL('image/png'); a.download='Happy_Birthday_'+String(name).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').replace(/[^A-Za-z0-9]+/g,'_')+'.png'; document.body.appendChild(a); a.click(); a.remove(); };
   document.body.appendChild(ov); draw();
   bdFonts(name+' '+(CINEMAS[slug]||'')).then(()=>{ if(document.body.contains(ov)) draw(); }).catch(()=>{});
+  return pr;
 }
 async function checkBirthday(){
   try{ const dob=await val('dob/'+me.k); if(!/^\d{4}-\d{2}-\d{2}$/.test(String(dob||''))) return;
@@ -1001,9 +1005,9 @@ async function checkBirthday(){
     if(!showNow) return;
     try{ await set(P('bdSeen/'+me.k), seen); }catch(e){}
     // chờ poster MKT và thông báo đóng xong rồi mới hiện thiệp
-    const busy=()=>document.getElementById('mktPop')||document.getElementById('mktDetail')||document.getElementById('noticePop');
+    const busy=()=>document.getElementById('mktPop')||document.getElementById('mktDetail');
     while(busy()) await new Promise(r=>setTimeout(r,400));
-    if(me) showBdCard(me.name, dd);
+    if(me) await showBdCard(me.name, dd);
   }catch(e){}
 }
 
