@@ -495,7 +495,7 @@ async function loadMkt(){
   let v; try{ const pre=MKT_PRE; MKT_PRE=null; let r=pre?await pre:undefined; if(r===undefined) r=DEMO?{}:await rest('cinemas/'+(DS||slug)+'/mkt'); v=r||{}; }catch(e){ v=DEMO?{}:null; } if(v===null) return MKT; if(DEMO) v={};
   const td=todayIso(), lim=addDaysIso(td,7);
   MKT=Object.entries(v).filter(([id,p])=>p && p.f && p.t && p.t>=td && p.f<=lim && (p.s||[]).some(x=>x && x.on!==false))
-    .map(([id,p])=>({...p,id})).sort((a,b)=>a.f.localeCompare(b.f)||String(a.n||'').localeCompare(String(b.n||'')));
+    .map(([id,p])=>({...p,id})).sort((a,b)=>((a.o==null?1e9:a.o)-(b.o==null?1e9:b.o))||a.f.localeCompare(b.f)||String(a.n||'').localeCompare(String(b.n||'')));
   try{ const keep=new Set(MKT.map(p=>'dk-mki-'+(DS||slug)+'-'+p.id)); Object.keys(localStorage).filter(k=>k.indexOf('dk-mki-'+(DS||slug)+'-')===0 && !keep.has(k)).forEach(k=>localStorage.removeItem(k)); }catch(e){}
   if(DEMO) MKT=[DEMO_MKT, DEMO_MKT2];
   updMkBadge(); return MKT;
