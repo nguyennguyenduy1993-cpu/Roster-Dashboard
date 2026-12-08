@@ -263,6 +263,7 @@
           <div style="flex:1;min-width:150px;"><label class="f">Ngày vi phạm</label><input type="date" id="vpDate"></div>
           <div style="flex:1;min-width:150px;"><label class="f">Hình thức</label><select id="vpForm"><option>Nhắc nhở</option><option>Biên bản</option><option>Cam kết</option></select></div>
         </div>
+        <div id="vpDocBox" class="hide"><label class="f">File biên bản / cam kết đã ký (PDF hoặc ảnh, tối đa 3MB · không bắt buộc)</label><input type="file" id="vpDocFile" accept="application/pdf,image/*"><div id="vpDocCur" class="mute" style="font-size:12px;margin-top:3px;"></div></div>
         <label class="f">Nội dung vi phạm</label>
         <textarea id="vpContent" style="min-height:90px;" placeholder="VD: Đi trễ 20 phút ca 18:00 không báo trước."></textarea>
         <div style="margin-top:12px;display:flex;gap:8px;"><button class="pri" id="btnVpSend">Gửi cho nhân viên</button><button id="btnVpCancel" class="hide">Huỷ sửa</button></div>
@@ -629,6 +630,28 @@ async function filmImg(f){
 }
 function filmZoom(src){ const z=document.createElement('div'); z.id='filmZoom'; z.style.cssText='position:fixed;inset:0;z-index:80;background:rgba(10,12,18,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;gap:12px;';
   z.innerHTML='<img src="'+src+'" alt="" style="max-width:100%;max-height:82vh;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.5);"><button class="pri" style="min-width:140px;">Đóng</button>'; z.onclick=()=>z.remove(); document.body.appendChild(z); }
+// ---- file biên bản / cam kết của vi phạm: lưu riêng ngoài nhánh dangky, chỉ tải khi bấm xem ----
+const VPDOC_MAX=3*1024*1024;
+const vpDocPath=(k,id)=>'cinemas/'+(DS||slug)+'/vpDoc/'+k+'/'+id;
+const vpHasDoc=f=>f==='Biên bản'||f==='Cam kết';
+function vpReadFile(file){ return new Promise((ok,no)=>{ if(!file) return ok(null); if(file.size>VPDOC_MAX) return no(new Error('big')); if(!/^application\/pdf$|^image\//.test(file.type||'')) return no(new Error('type'));
+  const r=new FileReader(); r.onload=()=>ok({d:r.result, t:file.type, nm:file.name, sz:file.size}); r.onerror=()=>no(new Error('read')); r.readAsDataURL(file); }); }
+async function vpSaveDoc(k,id,f){ const at=Date.now(); await set(vpDocPath(k,id), {d:f.d, t:f.t, nm:f.nm, at, by:ADMIN_ACCT}); const meta={t:f.t, nm:f.nm, sz:f.sz, at}; await set(P('vp/'+k+'/'+id+'/doc'), meta); return meta; }
+async function vpDelDoc(k,id){ await set(vpDocPath(k,id), null); await set(P('vp/'+k+'/'+id+'/doc'), null); }
+const VP_DEMO_DOC='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800" viewBox="0 0 600 800"><rect width="600" height="800" fill="#fff"/><text x="300" y="80" font-family="Arial" font-size="26" font-weight="700" text-anchor="middle">BIÊN BẢN VI PHẠM (MẪU)</text><text x="60" y="160" font-family="Arial" font-size="18">Nhân viên: Nhân viên mẫu</text><text x="60" y="200" font-family="Arial" font-size="18">Nội dung: Không mặc đồng phục đúng quy định.</text><text x="60" y="240" font-family="Arial" font-size="18">Hình thức xử lý: Biên bản</text><text x="120" y="680" font-family="Arial" font-size="16" text-anchor="middle">Nhân viên ký</text><text x="480" y="680" font-family="Arial" font-size="16" text-anchor="middle">Quản lý ký</text><text x="300" y="770" font-family="Arial" font-size="13" fill="#888" text-anchor="middle">Bản scan mẫu – quản lý rạp up lên ở mục Vi phạm</text></svg>');
+async function vpOpenDoc(k,id,v){
+  let d='', t=(v&&v.doc&&v.doc.t)||'', nm=(v&&v.doc&&v.doc.nm)||'file';
+  if(v && v.doc && v.doc.demo){ d=VP_DEMO_DOC; t='image/svg+xml'; }
+  else { const w=document.createElement('div'); w.id='vpDocWait'; w.style.cssText='position:fixed;inset:0;z-index:80;background:rgba(10,12,18,.6);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;'; w.textContent='Đang tải file…'; document.body.appendChild(w);
+    try{ const o=await rest(vpDocPath(k,id)); d=(o&&o.d)||''; t=(o&&o.t)||t; nm=(o&&o.nm)||nm; }catch(e){ d=''; } w.remove();
+    if(!d){ alert('Không tải được file. Thử lại sau.'); return; } }
+  if(/^image\//.test(t)){ filmZoom(d); return; }
+  let url=d; try{ const b=await (await fetch(d)).blob(); url=URL.createObjectURL(b); }catch(e){}
+  const z=document.createElement('div'); z.id='vpDocView'; z.style.cssText='position:fixed;inset:0;z-index:80;background:rgba(10,12,18,.88);display:flex;flex-direction:column;padding:10px;gap:8px;';
+  z.innerHTML='<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;"><a class="btn" href="'+url+'" target="_blank" rel="noopener" download="'+escH(nm)+'" style="background:#fff;border-radius:9px;padding:8px 14px;font-weight:700;text-decoration:none;color:#1f2430;">Mở / tải file</a><button class="pri" data-x style="min-width:110px;">Đóng</button></div><iframe src="'+url+'" style="flex:1;width:100%;border:0;border-radius:10px;background:#fff;"></iframe>';
+  z.querySelector('[data-x]').onclick=()=>{ z.remove(); if(url.startsWith('blob:')) URL.revokeObjectURL(url); }; document.body.appendChild(z); }
+function vpPill(v,k){ const cls=VPF[v.f]||'f-nn'; if(v.doc && vpHasDoc(v.f)) return '<button type="button" class="pill '+cls+'" data-doc="'+k+'|'+v.id+'" title="Bấm để xem file '+escH(v.f.toLowerCase())+'" style="border:0;cursor:pointer;text-decoration:underline;font:inherit;">📎 '+escH(v.f)+'</button>'; return '<span class="pill '+cls+'">'+escH(v.f)+'</span>'; }
+function vpBindDoc(box, getV){ box.querySelectorAll('[data-doc]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const [k,id]=b.dataset.doc.split('|'); vpOpenDoc(k,id,getV(k,id)); }); }
 function renderFilmTab(){
   const box=$(admin&&!DEMO?'tabFilmA':'stabFilm'); if(!box) return;
   if(!FILMS.length){ box.innerHTML='<div class="card"><div class="mute">Chưa có danh sách phim.</div></div>'; return; }
@@ -727,7 +750,7 @@ async function loadBc(){
 // ---- xem thử màn hình nhân viên (không ghi dữ liệu) ----
 function demoVp(){ const t=todayIso(); return {
   d1:{d:addDaysIso(t,-2), f:'Nhắc nhở', c:'Đi trễ 15 phút ca 17:00 không báo trước. (nội dung mẫu)', at:vnNow()-86400e3, by:ADMIN_ACCT},
-  d2:{d:addDaysIso(t,-9), f:'Biên bản', c:'Không mặc đồng phục đúng quy định khi vào ca. (nội dung mẫu)', at:vnNow()-8*86400e3, by:ADMIN_ACCT, cf:vnNow()-7*86400e3, cm:'Em đã rút kinh nghiệm.'} }; }
+  d2:{d:addDaysIso(t,-9), f:'Biên bản', c:'Không mặc đồng phục đúng quy định khi vào ca. (nội dung mẫu)', at:vnNow()-8*86400e3, by:ADMIN_ACCT, doc:{t:'image/svg+xml', nm:'bien-ban-mau.svg', demo:true}, cf:vnNow()-7*86400e3, cm:'Em đã rút kinh nghiệm.'} }; }
 function demoBc(ym){ const f=payShift(ym,-1)+'-26'; const r=[]; let H=0,O=0,P=0,OP=0; const S=[['08:30','14:30','US',360,0,138000],['17:00','23:00','CO',360,60,144900],['18:00','01:00','CO',420,180,174300],['09:00','17:00','BR',480,0,200000]];
   for(let i=0;i<8;i++){ const s=S[i%4]; const iso=addDaysIso(f, i*3+1); r.push([iso,s[0],s[1],s[2],s[3],s[4],s[5],0]); H+=s[3]; O+=s[4]; P+=s[5]; OP+=Math.round(s[4]/60*6900); }
   return {n:'Nhân viên mẫu', r, h:H, o:O, p:P, op:OP}; }
@@ -901,10 +924,11 @@ function renderVpStaff(){
     else if(v.cf) tail=dpTxt+rep+'<div class="mute" style="font-size:12px;margin-top:4px;">Bạn đã xác nhận lúc '+fmtTs(v.cf)+(v.cm?' · Ý kiến: '+escH(v.cm):'')+'</div>';
     else tail=dpTxt+rep+'<label class="f">'+(v.dp?'Ý kiến / giải trình (không bắt buộc)':'Ý kiến / giải trình · bắt buộc nếu đề xuất BQL xem xét')+'</label><textarea data-cm="'+v.id+'" style="min-height:60px;"></textarea>'
       +'<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;"><button class="pri" data-cf="'+v.id+'">Tôi đã đọc và đồng ý</button>'+(v.dp?'':'<button data-dp="'+v.id+'">Đề xuất BQL xem xét</button>')+'</div><div class="msg" data-cmsg="'+v.id+'"></div>';
-    return '<div class="vp"><div class="vh"><b>Ngày '+dmyIso(v.d)+'</b><span><span class="pill '+(VPF[v.f]||'f-nn')+'">'+escH(v.f)+'</span> '+pill+'</span></div>'
+    return '<div class="vp"><div class="vh"><b>Ngày '+dmyIso(v.d)+'</b><span>'+vpPill(v,me.k)+' '+pill+'</span></div>'
       +'<div class="vc"'+(v.cx?' style="text-decoration:line-through;color:var(--mute);"':'')+'>'+escH(v.c)+'</div><div class="mute" style="font-size:12px;">Gửi lúc '+fmtTs(v.at)+'</div>'+tail+'</div>'; };
   box.innerHTML='<div class="card"><div class="sec-h" style="margin-top:0;"><h2>Vi phạm của bạn</h2>'+vpYearBar(VP_YS,curY)+'</div>'+(LY.length? vpGroup(LY).map(g=>'<div class="vmh">'+g.label+'<span>'+g.items.length+' vi phạm</span></div>'+g.items.map(itemH).join('')).join('') : '<div class="mute">Năm '+VP_YS+' bạn không có vi phạm nào.</div>')+'</div>';
   box.querySelectorAll('[data-vy]').forEach(b=>b.onclick=()=>{ VP_YS+=+b.dataset.vy; renderVpStaff(); });
+  vpBindDoc(box,(k,id)=>VP_ME[id]&&{...VP_ME[id],id});
   box.querySelectorAll('[data-cf]').forEach(b=>b.onclick=async()=>{ const id=b.dataset.cf; const cm=(box.querySelector('[data-cm="'+id+'"]').value||'').trim();
     if(!confirm('Xác nhận bạn đã đọc và đồng ý với vi phạm này? Sau khi xác nhận sẽ không sửa được.')) return;
     b.disabled=true; try{ const now=Date.now(); await set(P('vp/'+me.k+'/'+id+'/cf'), now); if(cm) await set(P('vp/'+me.k+'/'+id+'/cm'), cm); VP_ME[id]={...VP_ME[id], cf:now, cm:cm||undefined}; renderVpStaff(); }
@@ -936,15 +960,22 @@ function renderVpList(){
     +vpGroup(rowsY).map(g=>'<tr class="mrow"><td colspan="6">'+g.label+' · '+g.items.length+' vi phạm</td></tr>'+g.items.map(v=>{ const nm=(VP_STAFF[v.k]||{}).n||v.n||v.k;
       const act = isTop ? '<span class="mute" style="font-size:12px;">Chỉ xem</span>' : v.cx ? '<span class="mute" style="font-size:12px;">Đã huỷ</span>' : !v.cf ? '<button data-ed="'+v.k+'|'+v.id+'" style="padding:4px 8px;font-size:12px;">Sửa</button> <button data-del="'+v.k+'|'+v.id+'" style="padding:4px 8px;font-size:12px;color:var(--bad);">Xoá</button>'
         : (isTop?'<button data-del="'+v.k+'|'+v.id+'" style="padding:4px 8px;font-size:12px;color:var(--bad);">Xoá</button>':'<span class="mute" style="font-size:12px;">Đã khoá</span>');
-      return '<tr><td>'+dmyIso(v.d)+'</td><td><b>'+escH(nm)+'</b><div class="mute" style="font-size:12px;">'+v.k+'</div></td><td><span class="pill '+(VPF[v.f]||'f-nn')+'">'+escH(v.f)+'</span></td><td style="white-space:pre-wrap;">'+escH(v.c)+'<div class="mute" style="font-size:11.5px;margin-top:3px;">Gửi '+fmtTs(v.at)+(v.by?' · '+escH(v.by):'')+'</div></td>'
+      return '<tr><td>'+dmyIso(v.d)+'</td><td><b>'+escH(nm)+'</b><div class="mute" style="font-size:12px;">'+v.k+'</div></td><td>'+vpPill(v,v.k)+((!isTop && !v.cx && vpHasDoc(v.f))?'<div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;"><button data-upd="'+v.k+'|'+v.id+'" style="padding:2px 7px;font-size:11.5px;">'+(v.doc?'Thay file':'📎 Up file')+'</button>'+(v.doc?'<button data-rmd="'+v.k+'|'+v.id+'" style="padding:2px 7px;font-size:11.5px;color:var(--bad);">Xoá file</button>':'')+'</div>':'')+'</td><td style="white-space:pre-wrap;">'+escH(v.c)+'<div class="mute" style="font-size:11.5px;margin-top:3px;">Gửi '+fmtTs(v.at)+(v.by?' · '+escH(v.by):'')+'</div></td>'
         +'<td>'+vpStatusAdm(v)+'</td><td>'+act+'</td></tr>'; }).join('')).join('')+'</tbody></table>';
+  vpBindDoc($('vpList'),(k,id)=>(VP_ALL[k]||{})[id]&&{...VP_ALL[k][id],id});
+  $('vpList').querySelectorAll('[data-upd]').forEach(b=>b.onclick=()=>{ const [k,id]=b.dataset.upd.split('|'); const inp=document.createElement('input'); inp.type='file'; inp.accept='application/pdf,image/*';
+    inp.onchange=async()=>{ const file=inp.files&&inp.files[0]; if(!file) return; let f; try{ f=await vpReadFile(file); }catch(e){ alert(e.message==='big'?'File quá 3MB. Scan lại với độ phân giải thấp hơn hoặc nén PDF.':'Chỉ nhận file PDF hoặc ảnh.'); return; }
+      b.disabled=true; b.textContent='Đang tải lên…'; try{ const meta=await vpSaveDoc(k,id,f); VP_ALL[k][id]={...VP_ALL[k][id], doc:meta}; renderVpList(); }catch(e){ alert('Tải file lên không được, thử lại.'); b.disabled=false; b.textContent='📎 Up file'; } };
+    inp.click(); });
+  $('vpList').querySelectorAll('[data-rmd]').forEach(b=>b.onclick=async()=>{ const [k,id]=b.dataset.rmd.split('|'); if(!confirm('Xoá file biên bản/cam kết của vi phạm này?')) return;
+    b.disabled=true; try{ await vpDelDoc(k,id); const o={...VP_ALL[k][id]}; delete o.doc; VP_ALL[k][id]=o; renderVpList(); }catch(e){ alert('Xoá file không được, thử lại.'); b.disabled=false; } });
   $('vpList').querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>{ const [k,id]=b.dataset.ed.split('|'); const v=(VP_ALL[k]||{})[id]; if(!v) return;
-    VP_EDIT={k,id}; $('vpEmp').value=k; $('vpEmp').disabled=true; $('vpDate').value=v.d||''; $('vpForm').value=v.f||'Nhắc nhở'; $('vpContent').value=v.c||'';
+    VP_EDIT={k,id}; $('vpEmp').value=k; $('vpEmp').disabled=true; $('vpDate').value=v.d||''; $('vpForm').value=v.f||'Nhắc nhở'; $('vpContent').value=v.c||''; $('vpDocFile').value=''; $('vpDocCur').textContent=v.doc?('Đang có file: '+v.doc.nm+'. Chọn file mới nếu muốn thay.'):''; vpDocToggle();
     $('vpFormTitle').textContent='Sửa vi phạm'; $('btnVpSend').textContent='Lưu thay đổi'; show('btnVpCancel',true); window.scrollTo({top:0,behavior:'smooth'}); });
   $('vpList').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{ const [k,id]=b.dataset.del.split('|'); const v=(VP_ALL[k]||{})[id]; if(!v) return;
     if(!confirm('Xoá vi phạm ngày '+dmyIso(v.d)+' của '+((VP_STAFF[k]||{}).n||k)+'?')) return;
     try{ if(v.cf && ADMIN_ACCT!=='DUYNH') return; const fresh=await val('vp/'+k+'/'+id); if(fresh && fresh.cf && ADMIN_ACCT!=='DUYNH'){ alert('Nhân viên vừa xác nhận, không xoá được.'); await renderVpAdmin(); return; }
-      await set(P('vp/'+k+'/'+id), null); delete (VP_ALL[k]||{})[id]; renderVpList(); }catch(e){ alert('Xoá không được, thử lại.'); } });
+      await set(P('vp/'+k+'/'+id), null); if(v.doc){ try{ await set(vpDocPath(k,id), null); }catch(e){} } delete (VP_ALL[k]||{})[id]; renderVpList(); }catch(e){ alert('Xoá không được, thử lại.'); } });
 }
 function vpStatusAdm(v){
   const rep=v.dpr?'<div style="font-size:12.5px;margin-top:3px;">BQL phản hồi: '+escH(v.dpr.m||'—')+' <span class="mute">('+fmtTs(v.dpr.at)+')</span></div>':'';
@@ -959,7 +990,7 @@ function renderVpDisp(){ const box=$('vpDisp'); if(!box) return; const L=dispPen
   box.innerHTML='<div class="card" style="border-color:#f5b07a;"><div class="sec-h" style="margin-top:0;"><h2>⚠ Chờ BQL xem xét</h2><span class="pill disp">'+L.length+' đề xuất</span></div>'
     +'<div class="mute" style="font-size:12.5px;margin:-4px 0 10px;">Nhân viên không đồng ý với vi phạm dưới đây. Đọc lý do, ghi phản hồi rồi chọn <b>Giữ vi phạm</b> (nhân viên phải xác nhận lại) hoặc <b>Huỷ vi phạm</b> (không tính vào thống kê, vẫn lưu lịch sử).</div>'
     +L.map(v=>{ const nm=(VP_STAFF[v.k]||{}).n||v.n||v.k; const key=v.k+'|'+v.id;
-      return '<div class="vpdisp"><div class="vh" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;"><b>'+escH(nm)+' · '+v.k+'</b><span><span class="pill '+(VPF[v.f]||'f-nn')+'">'+escH(v.f)+'</span> Ngày '+dmyIso(v.d)+'</span></div>'
+      return '<div class="vpdisp"><div class="vh" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;"><b>'+escH(nm)+' · '+v.k+'</b><span>'+vpPill(v,v.k)+' Ngày '+dmyIso(v.d)+'</span></div>'
         +'<div style="margin:6px 0;white-space:pre-wrap;">'+escH(v.c)+'</div>'
         +'<div style="font-size:13px;"><b>Lý do nhân viên:</b> '+escH(v.dp.r)+' <span class="mute">('+fmtTs(v.dp.at)+')</span></div>'
         +(ro?'':'<label class="f">Phản hồi của BQL</label><textarea data-dpm="'+key+'" style="min-height:56px;" placeholder="VD: Đã kiểm tra camera, giữ nguyên vi phạm. / Đã xác minh nhân viên có báo trước, huỷ vi phạm."></textarea>'
@@ -971,20 +1002,24 @@ function renderVpDisp(){ const box=$('vpDisp'); if(!box) return; const L=dispPen
     try{ const fresh=await val('vp/'+k+'/'+id); if(!fresh || fresh.dpr || fresh.cx){ await renderVpAdmin(); return; }
       const now=Date.now(), dpr={k:kind, m, at:now, by:ADMIN_ACCT}; await set(P('vp/'+k+'/'+id+'/dpr'), dpr); if(kind==='cancel') await set(P('vp/'+k+'/'+id+'/cx'), now);
       await renderVpAdmin(); }catch(e){ out.textContent='Lưu không được, thử lại.'; out.className='msg bad'; } };
+  vpBindDoc(box,(kk,id)=>(VP_ALL[kk]||{})[id]&&{...VP_ALL[kk][id],id});
   box.querySelectorAll('[data-dpk]').forEach(b=>b.onclick=()=>act(b.dataset.dpk,'keep'));
   box.querySelectorAll('[data-dpc]').forEach(b=>b.onclick=()=>act(b.dataset.dpc,'cancel')); }
-function vpResetForm(){ VP_EDIT=null; $('vpEmp').disabled=false; $('vpContent').value=''; $('vpForm').value='Nhắc nhở'; $('vpFormTitle').textContent='Ghi nhận vi phạm'; $('btnVpSend').textContent='Gửi cho nhân viên'; show('btnVpCancel',false); }
+function vpDocToggle(){ show('vpDocBox', vpHasDoc($('vpForm').value)); }
+function vpResetForm(){ VP_EDIT=null; $('vpEmp').disabled=false; $('vpContent').value=''; $('vpForm').value='Nhắc nhở'; $('vpDocFile').value=''; $('vpDocCur').textContent=''; vpDocToggle(); $('vpFormTitle').textContent='Ghi nhận vi phạm'; $('btnVpSend').textContent='Gửi cho nhân viên'; show('btnVpCancel',false); }
 async function vpSend(){
   const k=$('vpEmp').value, d=$('vpDate').value, f=$('vpForm').value, c=$('vpContent').value.trim();
   if(!k){ msg('vpMsg','Chọn nhân viên.'); return; } if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){ msg('vpMsg','Chọn ngày vi phạm.'); return; } if(!c){ msg('vpMsg','Nhập nội dung vi phạm.'); return; }
   const nm=(VP_STAFF[k]||{}).n||k;
+  let docF=null; if(vpHasDoc(f)){ try{ docF=await vpReadFile(($('vpDocFile').files||[])[0]); }catch(e){ msg('vpMsg', e.message==='big'?'File quá 3MB. Scan lại với độ phân giải thấp hơn hoặc nén PDF.':'Chỉ nhận file PDF hoặc ảnh.'); return; } }
   if(!confirm((VP_EDIT?'Lưu thay đổi vi phạm của ':'Gửi vi phạm cho ')+nm+'?\n'+f+' – ngày '+dmyIso(d))) return;
   $('btnVpSend').disabled=true;
   try{
     if(VP_EDIT){ const fresh=await val('vp/'+VP_EDIT.k+'/'+VP_EDIT.id); if(!fresh){ msg('vpMsg','Vi phạm này đã bị xoá.'); vpResetForm(); await renderVpAdmin(); return; }
       if(fresh.cf){ msg('vpMsg','Nhân viên đã xác nhận nên không sửa được nữa.'); vpResetForm(); await renderVpAdmin(); return; }
-      const v={...fresh, d, f, c, ed:Date.now(), by:ADMIN_ACCT}; await set(P('vp/'+VP_EDIT.k+'/'+VP_EDIT.id), v); msg('vpMsg','Đã lưu thay đổi.',true); }
-    else { const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6); const v={d,f,c,n:nm,at:Date.now(),by:ADMIN_ACCT}; await set(P('vp/'+k+'/'+id), v); msg('vpMsg','Đã gửi cho '+nm+'.',true); }
+      const v={...fresh, d, f, c, ed:Date.now(), by:ADMIN_ACCT}; if(!vpHasDoc(f) && v.doc){ delete v.doc; try{ await set(vpDocPath(VP_EDIT.k,VP_EDIT.id), null); }catch(e){} }
+      await set(P('vp/'+VP_EDIT.k+'/'+VP_EDIT.id), v); if(docF) await vpSaveDoc(VP_EDIT.k,VP_EDIT.id,docF); msg('vpMsg','Đã lưu thay đổi.',true); }
+    else { const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6); const v={d,f,c,n:nm,at:Date.now(),by:ADMIN_ACCT}; await set(P('vp/'+k+'/'+id), v); if(docF) await vpSaveDoc(k,id,docF); msg('vpMsg','Đã gửi cho '+nm+'.',true); }
     vpResetForm(); await renderVpAdmin();
   }catch(e){ msg('vpMsg','Gửi không được, thử lại.'); }
   finally{ $('btnVpSend').disabled=false; }
@@ -1249,7 +1284,7 @@ $('btnLogout').onclick=()=>{ clearInterval(POLL); DS=''; ABASE=''; ADMIN_ACCT=''
 document.querySelectorAll('#adminTabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab)); document.querySelectorAll('#aSubTabs button').forEach(b=>b.onclick=()=>setASub(b.dataset.asub)); $('btnPv').onclick=()=>startDemo();
 document.querySelectorAll('#staffTabs button').forEach(b=>b.onclick=()=>setStaffTab(b.dataset.stab));
 document.querySelectorAll('#schTabs button').forEach(b=>b.onclick=()=>setSchSub(b.dataset.sub));
-$('btnVpSend').onclick=vpSend; document.querySelectorAll('#vpSub button').forEach(b=>b.onclick=()=>setVpSub(b.dataset.vs)); $('btnDemoExit').onclick=exitDemo; $('btnVpCancel').onclick=vpResetForm; $('vpFilter').onchange=()=>renderVpList();
+$('btnVpSend').onclick=vpSend; $('vpForm').onchange=vpDocToggle; document.querySelectorAll('#vpSub button').forEach(b=>b.onclick=()=>setVpSub(b.dataset.vs)); $('btnDemoExit').onclick=exitDemo; $('btnVpCancel').onclick=vpResetForm; $('vpFilter').onchange=()=>renderVpList();
 $('btnAdminSave').onclick=adminSave;
 boot();
 </script>
