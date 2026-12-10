@@ -686,10 +686,16 @@ function goSch(){ setStaffTab('Sch'); const to=()=>{ const el=$('staffTabs'); if
   requestAnimationFrame(to); setTimeout(to,450); }
 async function loadSched(){
   $('schAll').innerHTML='<div class="card"><div class="mute">Đang tải lịch…</div></div>';
-  if(DEMO){ SCHED=demoSched(); renderSched(); return; }
-  try{ SCHED=(await val('sched'))||{}; markSchSeen(); }catch(e){ $('schAll').innerHTML='<div class="card"><div class="msg bad" style="display:block;">Không tải được lịch, thử lại.</div></div>'; return; }
+  if(DEMO){ SCHED=schTrim(demoSched()); renderSched(); return; }
+  try{ SCHED=schTrim((await val('sched'))||{}); markSchSeen(); }catch(e){ $('schAll').innerHTML='<div class="card"><div class="msg bad" style="display:block;">Không tải được lịch, thử lại.</div></div>'; return; }
   renderSched();
 }
+function schTrim(data){ const o={}; Object.entries(data||{}).forEach(([id,x])=>{ if(!x || !Array.isArray(x.d)){ o[id]=x; return; }
+  const rows=[]; (x.g||[]).forEach(g=>(g.r||[]).forEach(r=>rows.push(r)));
+  const keep=x.d.map((d,i)=>rows.some(r=>Array.isArray((r.c||[])[i]) && r.c[i].length));
+  const D=x.d.filter((d,i)=>keep[i]); if(!D.length) return;
+  o[id]={...x, d:D, f:D[0][0], t:D[D.length-1][0], g:(x.g||[]).map(g=>({...g, r:(g.r||[]).map(r=>({...r, c:(r.c||[]).filter((c,i)=>keep[i])}))}))}; });
+  return o; }
 function renderSched(box, data){
   box=box||$('schAll'); data=data||SCHED;
   const td=todayIso(); const L=Object.entries(data||{}).map(([id,s])=>({id,...s})).filter(s=>s.t>=td && s.d).sort((a,b)=>a.f<b.f?-1:1);
@@ -772,7 +778,7 @@ function exitDemo(){
 // ---- DUYNH: xem lịch làm từng rạp ----
 async function loadScAdmin(){
   const box=$('scBox'); box.innerHTML='<div class="card"><div class="mute">Đang tải lịch…</div></div>'; SCH_TAB='';
-  try{ const data=(await aval('sched'))||{}; renderSched(box, data); }
+  try{ const data=schTrim((await aval('sched'))||{}); renderSched(box, data); }
   catch(e){ box.innerHTML='<div class="card"><div class="msg bad" style="display:block;">Không tải được lịch, thử lại.</div></div>'; }
 }
 
@@ -792,7 +798,7 @@ async function refreshCfg(){ try{ const [cfg,force,ro]=await Promise.all([val('c
   CFG={...DEF_CFG, ...(cfg||{})}; FORCE=force||{}; if(old!==JSON.stringify([CFG.notice,CFG.attn,CFG.attnAt,CFG.od,CFG.ot,CFG.cd,CFG.ct])) renderHeader(); return true; }catch(e){ return false; } }
 const ATK=()=>'dk-attnseen-'+slug+'-'+(me&&me.k);
 async function checkSchedNotice(){
-  try{ if(!SCHED) SCHED=DEMO?demoSched():((await val('sched'))||{}); }catch(e){ SCHED=SCHED||{}; }
+  try{ if(!SCHED) SCHED=DEMO?schTrim(demoSched()):(schTrim((await val('sched'))||{})); }catch(e){ SCHED=SCHED||{}; }
   const L=schPending(); updSchBadge();
   let seenA=''; try{ seenA=localStorage.getItem(ATK())||''; }catch(e){}
   const at=String(CFG.attn||'').trim(); const attnNew=!!at && !!CFG.attnAt && String(CFG.attnAt)!==seenA;
@@ -815,7 +821,7 @@ async function checkSchedNotice(){
 // cập nhật khi quay lại trang / mỗi 2 phút
 let POLL=null;
 function startPoll(){ clearInterval(POLL); POLL=setInterval(()=>{ if(me && !DEMO && document.visibilityState==='visible') pollUpdates(); }, 120000); }
-async function pollUpdates(){ if(!me || DEMO) return; await refreshCfg(); try{ SCHED=(await val('sched'))||{}; }catch(e){} updSchBadge(); checkSchedNotice(); await loadMkt(); if(!$('stabMkt').classList.contains('hide')) renderMktTab(); await loadFilms(); if(!$('stabFilm').classList.contains('hide')) renderFilmTab(); }
+async function pollUpdates(){ if(!me || DEMO) return; await refreshCfg(); try{ SCHED=schTrim((await val('sched'))||{}); }catch(e){} updSchBadge(); checkSchedNotice(); await loadMkt(); if(!$('stabMkt').classList.contains('hide')) renderMktTab(); await loadFilms(); if(!$('stabFilm').classList.contains('hide')) renderFilmTab(); }
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && me && !DEMO) pollUpdates(); });
 
 
