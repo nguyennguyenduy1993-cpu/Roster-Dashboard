@@ -1265,11 +1265,15 @@ function setDS(s2){ DS=s2; ABASE='cinemas/'+s2+'/dangky/'; VP_ALL={}; VP_STAFF={
 async function loadDispBadge(){ try{ const vp=(await aval('vp'))||{}; VP_ALL=vp; updDispBadge(); }catch(e){} }
 function dispPending(){ const L=[]; Object.entries(VP_ALL||{}).forEach(([k,o])=>Object.entries(o||{}).forEach(([id,v])=>{ if(v && v.dp && !v.dpr && !v.cx) L.push({k,id,...v}); })); return L.sort((a,b)=>(a.dp.at||0)-(b.dp.at||0)); }
 function updDispBadge(){ const n=dispPending().length; ['aVpBadge','aSchBadge'].forEach(id=>{ const b=$(id); if(b){ b.textContent=n; b.classList.toggle('hide',!n); } }); }
+async function switchCin(s2){ setDS(s2); BASE='cinemas/'+s2+'/dangky/'; MKT_PRE=null; MKT=[]; FILMS=[]; SCHED=null;
+  $('cinemaName').textContent=CINEMAS[s2]||'';
+  try{ await refreshCfg(); LOCKED=(await val('lockedWeeks'))||{}; }catch(e){}
+  renderHeader(); loadDispBadge(); setTab(ATAB); }
 async function openAdmin(acct){
   ADMIN_ACCT=acct; admin=true; document.body.classList.add('wide'); show('vLogin',false); show('vAdmin',true); show('btnLogout',true);
   show('aCinWrap', acct==='DUYNH');
   if(acct==='DUYNH'){ $('aCinBar').innerHTML=Object.entries(CINEMAS).map(([s2,n])=>'<button class="achip" data-cin="'+s2+'">'+escH(n.replace(/^Galaxy\s*/,''))+'</button>').join('');
-    $('aCinBar').querySelectorAll('[data-cin]').forEach(b=>b.onclick=()=>{ if(b.dataset.cin===DS) return; setDS(b.dataset.cin); loadDispBadge(); setTab(ATAB); }); }
+    $('aCinBar').querySelectorAll('[data-cin]').forEach(b=>b.onclick=async()=>{ if(b.dataset.cin===DS) return; await switchCin(b.dataset.cin); }); }
   setDS(slug); renderHeader(); ATAB='Sch'; ASUB='Sc'; setTab('Sch'); loadDispBadge();
 }
 async function adminSave(){
@@ -1286,7 +1290,7 @@ function pwdMode(){ const c=$('inCode').value.trim(), mgr=/[^0-9]/.test(c), p=$(
 $('inCode').addEventListener('input',pwdMode); setTimeout(pwdMode,0);
 function refillPwd(){ try{ const r=JSON.parse(localStorage.getItem(RK)||'null'); if(r&&r.c&&r.p&&!$('inPwd').value&&(!$('inCode').value||$('inCode').value===r.c)) loadRemember(); }catch(e){} }
 setTimeout(refillPwd,600); window.addEventListener('pageshow',refillPwd);
-$('btnLogout').onclick=()=>{ clearInterval(POLL); DS=''; ABASE=''; ADMIN_ACCT=''; ATAB='Sch'; ASUB='Sc'; const np=document.getElementById('noticePop'); if(np) np.remove(); DEMO=false; show('demoBar',false); show('schBanner',false); me=null; admin=false; document.body.classList.remove('wide'); ['vStaff','vAdmin','btnLogout','noticeBox','bdAgain'].forEach(x=>show(x,false)); $('schAll').innerHTML=''; $('schMe').innerHTML=''; BC={}; SCHED=null; ADMIN_ACCT=''; VP_ALL={}; VP_ME={}; $('stabVp').innerHTML=''; $('vpList').innerHTML=''; vpResetForm(); show('vLogin',true); $('inCode').value=''; $('inPwd').value=''; loadRemember(); ['tabOv','weeks','scBox','vpDisp','vpList','tabMktA','tabFilmA'].forEach(x=>{ const e=$(x); if(e) e.innerHTML=''; }); show('aCinWrap',false); };
+$('btnLogout').onclick=()=>{ clearInterval(POLL); if(BASE!=='cinemas/'+slug+'/dangky/'){ BASE='cinemas/'+slug+'/dangky/'; $('cinemaName').textContent=CINEMAS[slug]; MKT_PRE=null; refreshCfg().then(()=>val('lockedWeeks')).then(v=>{ LOCKED=v||{}; renderHeader(); }).catch(()=>{}); } DS=''; ABASE=''; ADMIN_ACCT=''; ATAB='Sch'; ASUB='Sc'; const np=document.getElementById('noticePop'); if(np) np.remove(); DEMO=false; show('demoBar',false); show('schBanner',false); me=null; admin=false; document.body.classList.remove('wide'); ['vStaff','vAdmin','btnLogout','noticeBox','bdAgain'].forEach(x=>show(x,false)); $('schAll').innerHTML=''; $('schMe').innerHTML=''; BC={}; SCHED=null; ADMIN_ACCT=''; VP_ALL={}; VP_ME={}; $('stabVp').innerHTML=''; $('vpList').innerHTML=''; vpResetForm(); show('vLogin',true); $('inCode').value=''; $('inPwd').value=''; loadRemember(); ['tabOv','weeks','scBox','vpDisp','vpList','tabMktA','tabFilmA'].forEach(x=>{ const e=$(x); if(e) e.innerHTML=''; }); show('aCinWrap',false); };
 document.querySelectorAll('#adminTabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab)); document.querySelectorAll('#aSubTabs button').forEach(b=>b.onclick=()=>setASub(b.dataset.asub)); $('btnPv').onclick=()=>startDemo();
 document.querySelectorAll('#staffTabs button').forEach(b=>b.onclick=()=>setStaffTab(b.dataset.stab));
 document.querySelectorAll('#schTabs button').forEach(b=>b.onclick=()=>setSchSub(b.dataset.sub));
