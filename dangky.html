@@ -187,6 +187,7 @@
   .wtabs button.on{ background:var(--brand); border-color:var(--brand); color:#fff; }
   .wtabs button.on span{ color:rgba(255,255,255,.85); }
   .linkbtn{ background:none; border:0; color:var(--mute); font-size:12px; text-decoration:underline; padding:6px; }
+.wtx{margin-top:6px;white-space:nowrap;}
 </style>
 </head>
 <body>
@@ -387,10 +388,11 @@ function renderHeader(){
   const at=String(CFG.attn||'').trim(); show('attnWrap', !!at);
   if(at){ renderNotice(at, $('attnText'), 'attn'); $('attnAt').textContent=CFG.attnAt?'Cập nhật '+fmtMoment(CFG.attnAt):''; }
   const w=windowInfo();
-  { const rw=upcomingWeeks().find(wk=>+(REOPEN[wk]||0)>vnNow()); if(rw){ $('windowText').innerHTML='<span class="pill open">Mở lại đăng ký</span> &nbsp;Tuần '+dmy(rw).slice(0,5)+' sẽ khóa vào '+fmtMoment(REOPEN[rw]); return; } }
-  if(!w.inWin){ const fw=upcomingWeeks().find(wk=>FORCE[wk] && vnNow()<deadlineOf(wk)); if(fw){ $('windowText').innerHTML='<span class="pill open">Đang mở đăng ký</span> &nbsp;Tuần '+dmy(fw).slice(0,5)+' sẽ khóa vào '+fmtMoment(deadlineOf(fw)); return; } }
-  $('windowText').innerHTML = w.inWin ? '<span class="pill open">Đang mở đăng ký</span> &nbsp;Sẽ khóa vào '+fmtMoment(w.close)
-    : '<span class="pill lock">Ngoài giờ đăng ký</span> &nbsp;'+(w.nextOpen?'Mở lại '+fmtMoment(w.nextOpen):'');
+  { const rw=upcomingWeeks().find(wk=>+(REOPEN[wk]||0)>vnNow()); if(rw){ $('windowText').innerHTML='<span class="pill open">Mở lại đăng ký</span><div class="wtx">Tuần '+dmy(rw).slice(0,5)+' sẽ khóa vào '+fmtMoment(REOPEN[rw])+'</div>'; return; } }
+  if(!w.inWin){ const fw=upcomingWeeks().find(wk=>FORCE[wk] && vnNow()<deadlineOf(wk)); if(fw){ $('windowText').innerHTML='<span class="pill open">Đang mở đăng ký</span><div class="wtx">Tuần '+dmy(fw).slice(0,5)+' sẽ khóa vào '+fmtMoment(deadlineOf(fw))+'</div>'; return; } }
+  const ww=w.inWin?(upcomingWeeks().find(wk=>deadlineOf(wk)===w.close)||upcomingWeeks().filter(wk=>vnNow()<deadlineOf(wk)).sort((x,y)=>deadlineOf(x)-deadlineOf(y))[0]):'';
+  $('windowText').innerHTML = w.inWin ? '<span class="pill open">Đang mở đăng ký</span><div class="wtx">'+(ww?'Tuần '+dmy(ww).slice(0,5)+' sẽ khóa vào ':'Sẽ khóa vào ')+fmtMoment(w.close)+'</div>'
+    : '<span class="pill lock">Ngoài giờ đăng ký</span><div class="wtx">'+(w.nextOpen?'Mở lại '+fmtMoment(w.nextOpen):'')+'</div>';
 }
 
 let READY=null;
