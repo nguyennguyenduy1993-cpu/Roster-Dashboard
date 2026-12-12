@@ -729,7 +729,7 @@ function renderSched(box, data){
     });
   });
   h+='</tbody></table>';
-  box.innerHTML='<div class="card">'+tabs+'<div style="margin:4px 0 10px;"><h2 style="margin:0;white-space:nowrap;font-size:clamp(14px,4.2vw,17px);">Roster '+dmyIso(s.f)+' – '+dmyIso(s.t)+'</h2><div class="mute" style="font-size:12px;margin-top:3px;">Cập nhật '+fmtTs(s.at)+'</div></div>'
+  box.innerHTML='<div class="card">'+tabs+'<div style="margin:4px 0 10px;"><h2 style="margin:0;white-space:nowrap;font-size:clamp(14px,4.2vw,17px);">Roster '+dmyIso(s.f)+' – '+dmyIso(s.t)+'</h2><div class="mute" style="font-size:12px;margin-top:3px;">Cập nhật '+fmtTs(s.au&&s.au>s.at?s.au:s.at)+'</div></div>'
     +(s.note?'<div class="notice" style="margin-bottom:10px;">'+escH(s.note)+'</div>':'')+'<div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;" class="tabs"><button data-fit="1">Xem toàn bộ</button><button data-fit="0">Phóng to</button></div><div class="schwrap">'+h+'</div><div class="mute" style="font-size:12px;margin-top:6px;">Dòng tô vàng là ca của bạn. Xem toàn bộ: chụm/mở 2 ngón tay để phóng vùng cần xem, xoay ngang điện thoại sẽ rõ hơn. Phóng to: kéo ngang để xem các ngày.</div></div>';
   schFit(box);
   box.querySelectorAll('[data-sid]').forEach(b=>b.onclick=()=>{ SCH_TAB=b.dataset.sid; renderSched(box, data); });
@@ -794,11 +794,14 @@ async function loadScAdmin(){
 const SSK=()=>'dk-schseen-'+slug+'-'+(me&&me.k);
 function schSeenGet(){ try{ return JSON.parse(localStorage.getItem(SSK())||'{}')||{}; }catch(e){ return {}; } }
 function schSeenSet(o){ try{ localStorage.setItem(SSK(), JSON.stringify(o)); }catch(e){} }
-function myRowSig(s){ const nm=String(me&&me.name||''); for(const g of (s.g||[])) for(const r of (g.r||[])) if(r.n===nm) return JSON.stringify(r.c||[]); return ''; }
-function schPending(){ const td=todayIso(), seen=schSeenGet(); return Object.entries(SCHED||{}).map(([id,s])=>({id,...s})).filter(s=>s.d && s.t>=td && (!seen[s.id] || seen[s.id].at!==s.at))
-  .map(s=>({...s, isNew:!seen[s.id], mine: seen[s.id] ? seen[s.id].sig!==myRowSig(s) : !!myRowSig(s)})).sort((a,b)=>a.f<b.f?-1:1); }
+function myRowSig(s){ const nm=String(me&&me.name||''); for(const g of (s.g||[])) for(const r of (g.r||[])) if(r.n===nm){ const D=s.d||[], o=[]; (r.c||[]).forEach((c,i)=>{ if(D[i] && ((Array.isArray(c)&&c.length)||c==='O')) o.push([D[i][0],c]); }); return JSON.stringify(o); } return ''; }
+// đổi cách tính chữ ký ca (theo ngày) → cập nhật âm thầm bản đã xem cũ, không bắn thông báo nhầm
+function schSeenUpg(){ const seen=schSeenGet(); let ch=0; Object.entries(SCHED||{}).forEach(([id,s])=>{ const x=seen[id]; if(s && s.d && x && x.v!==2 && x.at===s.at){ seen[id]={at:s.at, sig:myRowSig(s), v:2}; ch=1; } }); if(ch) schSeenSet(seen); }
+function schPending(){ schSeenUpg(); const td=todayIso(), seen=schSeenGet(); const chg=s=>{ const x=seen[s.id]; return !!x && x.v===2 && x.sig!==myRowSig(s); };
+  return Object.entries(SCHED||{}).map(([id,s])=>({id,...s})).filter(s=>s.d && s.t>=td && (!seen[s.id] || seen[s.id].at!==s.at || chg(s)))
+  .map(s=>({...s, isNew:!seen[s.id], mine: seen[s.id] ? chg(s) : !!myRowSig(s)})).sort((a,b)=>a.f<b.f?-1:1); }
 function markSchSeen(){ const seen=schSeenGet(), td=todayIso(); Object.keys(seen).forEach(id=>{ if(id.slice(11)<td) delete seen[id]; });
-  Object.entries(SCHED||{}).forEach(([id,s])=>{ if(s && s.d) seen[id]={at:s.at, sig:myRowSig({...s})}; }); schSeenSet(seen); updSchBadge(); }
+  Object.entries(SCHED||{}).forEach(([id,s])=>{ if(s && s.d) seen[id]={at:s.at, sig:myRowSig(s), v:2}; }); schSeenSet(seen); updSchBadge(); }
 function updSchBadge(){ const b=$('schBadge'); if(!b) return; const P0=SCHED?schPending():[]; const n=P0.length; b.textContent=n; b.classList.toggle('hide', !n);
   show('schBanner', !!n); if(n){ const mine=P0.some(s=>s.mine&&!s.isNew); $('schBannerTxt').innerHTML='🔔 <b>'+(P0.some(s=>s.isNew)?'Có lịch làm mới':'Lịch làm vừa được cập nhật')+'</b>: '+P0.map(s=>'Roster '+dmyIso(s.f).slice(0,5)+' – '+dmyIso(s.t).slice(0,5)).join(', ')+(mine?' · <b style="color:var(--bad);">ca của bạn có thay đổi</b>':''); $('btnSchBanner').onclick=goSch; } }
 async function refreshCfg(){ try{ const [cfg,force,ro]=await Promise.all([val('cfg'), val('forceOpen'), val('reopen').catch(()=>null)]); REOPEN=ro||{}; const old=JSON.stringify([CFG.notice,CFG.attn,CFG.attnAt,CFG.od,CFG.ot,CFG.cd,CFG.ct]);
@@ -814,7 +817,7 @@ async function checkSchedNotice(){
   const ov=document.createElement('div'); ov.id='noticePop'; ov.style.cssText='position:fixed;inset:0;z-index:45;background:rgba(20,24,32,.45);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto;';
   const attnBox=attnNew?'<div style="margin-bottom:10px;"><div class="sec-h" style="margin:0 0 6px;"><b>📢 Chú ý trong tuần</b><span class="mute" style="font-size:12px;">'+fmtTs(CFG.attnAt)+'</span></div><div id="popAttn"></div></div>':'';
   const schBox=L.length?'<div><b style="display:block;margin-bottom:6px;">📅 Lịch làm</b>'+L.map(s=>'<div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;"><b>Roster '+dmyIso(s.f).slice(0,5)+' – '+dmyIso(s.t).slice(0,5)+'</b><span class="pill '+(s.isNew?'open':'wait')+'">'+(s.isNew?'Lịch mới':'Đã cập nhật')+'</span></div>'
-      +'<div class="mute" style="font-size:12.5px;margin-top:4px;">Cập nhật '+fmtTs(s.at)+'</div>'
+      +'<div class="mute" style="font-size:12.5px;margin-top:4px;">Cập nhật '+fmtTs(s.au&&s.au>s.at?s.au:s.at)+'</div>'
       +(s.mine && !s.isNew?'<div style="font-size:13px;margin-top:4px;color:var(--bad);font-weight:700;">Ca làm của bạn có thay đổi.</div>':'')
       +(s.note?'<div style="font-size:13px;margin-top:4px;">'+escH(s.note)+'</div>':'')+'</div>').join('')+'</div>':'';
   ov.innerHTML='<div class="card" style="width:460px;max-width:100%;margin:auto 0;"><h2 style="margin-bottom:10px;">🔔 Thông báo mới</h2>'+attnBox+schBox
